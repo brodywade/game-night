@@ -2,11 +2,11 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import type { Viewer } from './identity.ts';
-import { catalog, isGameId, type GameId } from './games/catalog.ts';
+import { catalog, COLORS, isGameId, type GameId, type PieceColor } from './games/catalog.ts';
 import { games } from './games/index.ts';
 import { GameError, type Result } from './games/types.ts';
 
-type Seat = { id: string; name: string; guest: string; userId: string | null; left?: boolean };
+type Seat = { id: string; name: string; guest: string; userId: string | null; left?: boolean; bot?: boolean; color?: PieceColor };
 type Room = {
   code: string; game: GameId; status: 'lobby' | 'playing' | 'finished'; seats: Seat[]; host: string;
   state: any; round: number; version: number;
@@ -14,8 +14,10 @@ type Room = {
 
 export type RoomView = {
   code: string; game: GameId; status: Room['status']; version: number; round: number; you: string | null; host: string;
-  seats: { id: string; name: string; online: boolean; left: boolean; removable: boolean }[];
+  seats: { id: string; name: string; online: boolean; left: boolean; removable: boolean; bot: boolean; color: PieceColor | null }[];
   turn: string | null; result: Result | null; state: any;
+  /** Milliseconds until a bot should move, or null when none is waiting to. */
+  botIn: number | null;
 };
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1
@@ -33,7 +35,19 @@ function cleanName(value: unknown): string {
 
 const seatOf = (room: Room, v: Viewer) =>
   room.seats.find((s) => v.guest && s.guest === v.guest) ?? room.seats.find((s) => v.userId && s.userId === v.userId);
+const BOT_NAMES = ['Juniper', 'Otto', 'Marlow', 'Pip', 'Wren', 'Basil'];
 const activeSeats = (room: Room) => room.seats.filter((s) => !s.left);
+
+/** Gives everyone at the table a color of their own, keeping the ones already chosen. */
+function dealColors(room: Pick<Room, 'game' | 'seats'>) {
+  if (!('colors' in catalog[room.game])) return;
+  const used = new Set<PieceColor>(), seats = room.seats.filter((s) => !s.left);
+  for (const seat of seats) {
+    if (seat.color && used.has(seat.color)) delete seat.color;
+    if (seat.color) used.add(seat.color);
+  }
+  for (const seat of seats) if (!seat.color) used.add(seat.color = COLORS.find((c) => !used.has(c))!);
+}
 
 function newSeat(name: string, viewer: Viewer & { guest: string }): Seat {
   return { id: randomBytes(5).toString('hex'), name, guest: viewer.guest, userId: viewer.userId };
@@ -42,6 +56,7 @@ function newSeat(name: string, viewer: Viewer & { guest: string }): Seat {
 export async function createRoom(game: unknown, name: unknown, viewer: Viewer & { guest: string }): Promise<string> {
   if (!isGameId(game)) throw new GameError('Unknown game.');
   const seat = newSeat(cleanName(name), viewer);
+  dealColors({ game, seats: [seat] });
   await pool.query(`delete from rooms where updated_at < now() - interval '7 days'`);
   for (;;) {
     const code = Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
@@ -71,8 +86,23 @@ const awayFor = (away: Away, seat: string) => away.get(seat) ?? Infinity;
 
 function canRemove(room: Room, me: Seat | undefined, target: Seat, away: Away): boolean {
   if (!me || me.left || target.left || me.id === target.id) return false;
-  if (awayFor(away, target.id) > AWAY_SECONDS) return true;
+  if (!target.bot && awayFor(away, target.id) > AWAY_SECONDS) return true;
   return room.host === me.id && room.status !== 'playing';
+}
+
+const people = (room: Room) => activeSeats(room).filter((s) => !s.bot);
+
+/** The bot that should move next and how long it thinks first. */
+function nextBot(room: Room): { id: string; wait: number } | null {
+  const game = games[room.game];
+  if (room.status !== 'playing' || !game.bot) return null;
+  const turn = game.turn(room.state);
+  let next: { id: string; wait: number } | null = null;
+  for (const { id } of activeSeats(room).filter((s) => s.bot)) {
+    const wait = game.bot.wait(game.view(room.state, id), id, turn);
+    if (wait !== null && (!next || wait < next.wait)) next = { id, wait };
+  }
+  return next;
 }
 
 function present(room: Room, viewer: Viewer, away: Away): RoomView {
@@ -81,14 +111,15 @@ function present(room: Room, viewer: Viewer, away: Away): RoomView {
   return {
     code: room.code, game: room.game, status: room.status, version: room.version, round: room.round, host: room.host,
     you: me && !me.left ? me.id : null,
-    seats: room.seats.map((s) => ({
-      id: s.id, name: s.name, left: !!s.left,
-      online: awayFor(away, s.id) < ONLINE_SECONDS,
+    seats: room.seats.map((s, i) => ({
+      id: s.id, name: s.name, color: 'colors' in catalog[room.game] ? s.color ?? COLORS[i] : null, left: !!s.left,
+      online: !!s.bot || awayFor(away, s.id) < ONLINE_SECONDS, bot: !!s.bot,
       removable: canRemove(room, me, s, away),
     })),
     turn: room.state ? game.turn(room.state) : null,
     result: room.state ? game.result(room.state) : null,
     state: room.state ? game.view(room.state, me?.id ?? null) : null,
+    botIn: nextBot(room)?.wait ?? null,
   };
 }
 
@@ -112,7 +143,13 @@ function dropSeat(room: Room, seat: Seat) {
     room.state = games[room.game].leave(room.state, seat.id);
   } else if (room.status === 'finished') seat.left = true;
   else room.seats = room.seats.filter((s) => s !== seat);
-  if (room.host === seat.id) room.host = activeSeats(room)[0]?.id ?? room.host;
+  if (room.host === seat.id) room.host = people(room)[0]?.id ?? room.host;
+  // Bots don't play on by themselves. The room goes back to waiting for someone to join.
+  if (room.status === 'playing' && !people(room).length) {
+    room.seats = activeSeats(room);
+    room.state = null;
+    room.status = 'lobby';
+  }
 }
 
 function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away: Away) {
@@ -129,8 +166,9 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
     for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${wanted} ${i}`;
     if (me) Object.assign(me, { name, left: false, userId: viewer.userId ?? me.userId });
     else room.seats.push(newSeat(name, viewer));
+    dealColors(room);
     // The host may have left an otherwise empty room.
-    if (!activeSeats(room).some((s) => s.id === room.host)) room.host = activeSeats(room)[0].id;
+    if (!activeSeats(room).some((s) => s.id === room.host)) room.host = people(room)[0].id;
     return;
   }
 
@@ -143,10 +181,35 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       if (room.host !== me.id) throw new GameError('Only the host can start.');
       if (room.status === 'playing') throw new GameError('The round has already started.');
       room.seats = activeSeats(room);
+      dealColors(room);
       if (room.seats.length < min) throw new GameError(`You need at least ${min} players.`);
       room.state = games[room.game].setup(room.seats.map((s) => s.id), rng, room.state);
       room.status = 'playing';
       room.round += 1;
+      return;
+    }
+    case 'color': {
+      if (!('colors' in catalog[room.game]) || !COLORS.includes(action.color)) throw new GameError('Pick one of the colors.');
+      if (room.status === 'playing') throw new GameError('You can change color when the round ends.');
+      const holder = activeSeats(room).find((s) => s.color === action.color);
+      if (holder && holder !== me && !holder.bot) throw new GameError(`${holder.name} already has ${action.color}.`);
+      // Bots don't mind trading colors.
+      if (holder && holder !== me) holder.color = me.color;
+      me.color = action.color;
+      dealColors(room);
+      return;
+    }
+    case 'add-bot': {
+      if (!games[room.game].bot) throw new GameError(`${gameName} has no bots yet.`);
+      if (room.host !== me.id) throw new GameError('Only the host can add bots.');
+      if (room.status === 'playing') throw new GameError('You can add bots when the round ends.');
+      if (activeSeats(room).length >= max) throw new GameError(`This room is full. ${gameName} takes ${max} players.`);
+      const taken = new Set(activeSeats(room).map((s) => s.name.toLowerCase()));
+      const free = BOT_NAMES.filter((n) => !taken.has(n.toLowerCase()));
+      const id = randomBytes(5).toString('hex');
+      // Real guest ids are plain hashes, so nobody can ever match this one.
+      room.seats.push({ id, name: free[rng(free.length)], guest: `bot:${id}`, userId: null, bot: true });
+      dealColors(room);
       return;
     }
     case 'leave':
@@ -165,8 +228,8 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
   }
 }
 
-/** Applies one action with the room locked, so simultaneous moves can't collide. */
-export async function updateRoom(code: string, viewer: Viewer & { guest: string }, action: unknown): Promise<RoomView | null> {
+/** Changes a room while it is locked, so simultaneous moves can't collide. Return false from `change` to leave it alone. */
+async function withRoom(code: string, viewer: Viewer, change: (room: Room, away: Away) => boolean | void): Promise<RoomView | null> {
   const db = await pool.connect();
   try {
     await db.query('begin');
@@ -177,7 +240,10 @@ export async function updateRoom(code: string, viewer: Viewer & { guest: string 
       return null;
     }
     const away = await loadPresence(db, code);
-    apply(room, viewer, action, away);
+    if (change(room, away) === false) {
+      await db.query('rollback');
+      return null;
+    }
     const me = seatOf(room, viewer);
     if (me && !me.left) {
       await touch(code, me.id, db);
@@ -187,7 +253,8 @@ export async function updateRoom(code: string, viewer: Viewer & { guest: string 
     const result = room.status === 'playing' ? games[room.game].result(room.state) : null;
     if (result) {
       room.status = 'finished';
-      for (const seat of room.seats) {
+      // Records are for games between people.
+      for (const seat of room.seats.some((s) => s.bot) ? [] : room.seats) {
         if (!seat.userId) continue;
         const outcome = !result.winners.length ? 'draw' : result.winners.includes(seat.id) ? 'win' : 'loss';
         await db.query(
@@ -208,6 +275,30 @@ export async function updateRoom(code: string, viewer: Viewer & { guest: string 
   } finally {
     db.release();
   }
+}
+
+export const updateRoom = (code: string, viewer: Viewer & { guest: string }, action: unknown) =>
+  withRoom(code, viewer, (room, away) => apply(room, viewer, action, away));
+
+/**
+ * Makes one bot move. Every open browser's stream asks for it, and the version
+ * check lets only the first one through.
+ */
+export async function moveBot(code: string, version: number) {
+  await withRoom(code, { guest: null, userId: null }, (room) => {
+    const next = room.version === version ? nextBot(room) : null;
+    if (!next) return false;
+    const game = games[room.game], turn = game.turn(room.state);
+    const move = game.bot!.move(game.view(room.state, next.id), next.id, turn, rng);
+    try {
+      room.state = game.act(room.state, next.id, move, rng);
+    } catch (error) {
+      if (!(error instanceof GameError) || turn !== next.id) throw error;
+      // Never let one bad idea stall the table.
+      console.error('A bot tried a move that is not allowed:', move, error.message);
+      room.state = game.act(room.state, next.id, { type: 'end' }, rng);
+    }
+  });
 }
 
 export type Stats = { game: GameId; wins: number; losses: number; draws: number };

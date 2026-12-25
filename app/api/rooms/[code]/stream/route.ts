@@ -1,6 +1,6 @@
 import { getViewer } from '@/lib/identity.ts';
 import { subscribe } from '@/lib/live.ts';
-import { normalizeCode, notify, touch, viewRoom } from '@/lib/rooms.ts';
+import { moveBot, normalizeCode, notify, touch, viewRoom } from '@/lib/rooms.ts';
 
 export const maxDuration = 300;
 /** End before the platform limit. The browser reconnects by itself. */
@@ -20,6 +20,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
       let closed = false, busy = false, again = false, sent = '', seat = first.you;
       const write = (text: string) => !closed && controller.enqueue(encoder.encode(text));
 
+      // Bots move while someone is watching. A new version of the room restarts the wait.
+      let botTimer: ReturnType<typeof setTimeout> | undefined, botVersion = 0;
+      const planBot = (version: number, wait: number | null) => {
+        if (version === botVersion) return;
+        botVersion = version;
+        clearTimeout(botTimer);
+        if (wait === null) return;
+        botTimer = setTimeout(() => moveBot(code, version).catch((error) => {
+          console.warn('Bot move failed:', (error as Error).message);
+          botVersion = 0; // the next refresh tries again
+        }), wait);
+      };
+
       // Wake-ups that arrive during a refresh are folded into one more refresh.
       const refresh = async () => {
         if (busy) return void (again = true);
@@ -33,6 +46,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
               write('event: gone\ndata: {}\n\n');
               return stop();
             }
+            planBot(room.version, room.botIn);
             if (room.you !== seat) {
               seat = room.you;
               if (seat) await touch(code, seat).then(() => notify(code));
@@ -60,6 +74,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
         closed = true;
         clearInterval(tick);
         clearTimeout(end);
+        clearTimeout(botTimer);
         unsubscribe();
         try {
           controller.close();

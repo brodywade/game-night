@@ -17,4 +17,10 @@ export interface GameDef<S = any> {
   view(state: S, viewer: string | null): unknown;
   turn(state: S): string | null;
   result(state: S): Result | null;
+  /** Computer players, for games that have them. They see only what `view` shows that seat. */
+  bot?: {
+    /** Milliseconds to think before moving, or null when this seat has nothing to do. */
+    wait(view: any, player: string, turn: string | null): number | null;
+    move(view: any, player: string, turn: string | null, rng: Rng): any;
+  };
 }

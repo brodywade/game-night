@@ -4,7 +4,10 @@ import { useRef, useState, type FormEvent } from 'react';
 import { catalog, type GameId } from '@/lib/games/catalog.ts';
 import { CardFace } from './card-face.tsx';
 import { Piece } from './chess-pieces.tsx';
+import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx';
 import { useNickname } from './nickname.ts';
+
+const land = [['rock', 5], ['wood', 8], ['wheat', 4], ['wool', 10], ['brick', 9], ['wheat', 6], ['wool', 3], ['rock', 11], ['wood', 12], ['wool', 5], ['brick', 8], ['wood', 4]] as const;
 
 const art: Record<GameId, React.ReactNode> = {
   'last-card': (
@@ -19,6 +22,17 @@ const art: Record<GameId, React.ReactNode> = {
         <span key={i} className={(i + Math.floor(i / 6)) % 2 ? 'sq-dark' : 'sq-light'}>{p && <Piece code={p} />}</span>
       ))}
     </div>
+  ),
+  hexstead: (
+    <svg className="art-hexstead" viewBox="-190 -118 380 236" preserveAspectRatio="xMidYMid slice">
+      <TileClip />
+      {land.map(([kind, num], i) => {
+        const row = Math.floor(i / 4) - 1;
+        return <g key={i} transform={`translate(${((i % 4) - 1.5) * 104 + (row ? 52 : 0) - 26} ${row * 90})`}><Land kind={kind} /><g transform="translate(0 19)"><NumberToken num={num} /></g></g>;
+      })}
+      <g className="c-red"><g className="road"><line x1="-26" y1="-16" x2="-26" y2="18" className="road-edge" /><line x1="-26" y1="-16" x2="-26" y2="18" className="road-fill" /></g></g>
+      <g className="building c-red" transform="translate(-26 -32)"><House /></g><g className="building c-blue" transform="translate(78 -32)"><CityHall /></g><g className="building c-purple" transform="translate(-78 58)"><House /></g>
+    </svg>
   ),
 };
 

@@ -1,6 +1,8 @@
 import { chess } from './chess.ts';
+import { hexsteadBot } from './hexstead-bot.ts';
+import { hexstead } from './hexstead.ts';
 import { lastCard } from './last-card.ts';
 import type { GameDef } from './types.ts';
 import type { GameId } from './catalog.ts';
 
-export const games: Record<GameId, GameDef> = { chess, 'last-card': lastCard };
+export const games: Record<GameId, GameDef> = { chess, 'last-card': lastCard, hexstead: { ...hexstead, bot: hexsteadBot } };

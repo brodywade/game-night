@@ -120,6 +120,104 @@ async function cards(count) {
   return `last card with ${count} players, ${moves} moves`;
 }
 
+async function island(count) {
+  const [code, players] = await table('hexstead', Array.from({ length: count }, (_, i) => `H${i + 1}`));
+  assert.equal((await players[0].act(code, { type: 'color', color: 'black' })).status, 200);
+  assert.equal((await players[1].act(code, { type: 'color', color: 'black' })).status, 400, 'a person keeps their color');
+  assert.equal((await players[1].act(code, { type: 'color', color: 'plaid' })).status, 400);
+  await players[0].act(code, { type: 'start' });
+  await Promise.all(players.map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  assert.equal((await players[0].act(code, { type: 'color', color: 'gold' })).status, 400, 'no changes mid-round');
+  assert.equal(players[1].room.seats[0].color, 'black');
+  const seen = new Map(players.map((p) => [p.room.you, p])), kinds = ['wood', 'brick', 'wool', 'wheat', 'rock'];
+  let room = players[0].room, moves = 0, traded = false;
+  const send = async (p, m) => {
+    const res = await p.move(code, m);
+    assert.equal(res.status, 200, JSON.stringify([m, res.data]));
+    room = res.data;
+    moves++;
+  };
+  const budget = Date.now() + 25_000;
+  // A whole game takes hundreds of moves, so play a good stretch, then let everyone but one leave.
+  while (room.status === 'playing' && moves < 250 && Date.now() < budget) {
+    const p = seen.get(Object.keys(room.state.discards)[0] ?? room.turn);
+    const s = (await p.until((r) => r.version >= room.version, 'its turn')).state, pick = (list) => list[moves % list.length];
+    if (s.discards[p.room.you]) {
+      const cards = Object.fromEntries(kinds.map((k) => [k, 0]));
+      for (let n = s.discards[p.room.you]; n; n--) cards[kinds.find((k) => s.hand[k] > cards[k])]++;
+      await send(p, { type: 'discard', cards });
+    } else if (s.phase === 'first-town') await send(p, { type: 'town', at: pick(s.spots.town) });
+    else if (s.phase === 'first-road') await send(p, { type: 'road', at: pick(s.spots.road) });
+    else if (s.phase === 'bandit') await send(p, { type: 'bandit', tile: (s.bandit + 1) % 19 });
+    else if (s.phase === 'steal') await send(p, { type: 'steal', from: s.victims[0] });
+    else if (s.phase === 'roll') await send(p, { type: 'roll' });
+    else {
+      const q = players.find((x) => x !== p);
+      await q.until((r) => r.version >= room.version, 'the same table');
+      const mine = kinds.find((k) => s.hand[k]), theirs = kinds.find((k) => k !== mine && q.room.state.hand[k]);
+      if (!traded && mine && theirs) {
+        await send(p, { type: 'offer', give: { [mine]: 1 }, want: { [theirs]: 1 } });
+        await send(q, { type: 'reply', id: room.state.offer.id, yes: true });
+        await send(p, { type: 'trade', id: room.state.offer.id, with: q.room.you });
+        traded = true;
+      } else if (s.spots.city.length) await send(p, { type: 'city', at: pick(s.spots.city) });
+      else if (s.spots.town.length) await send(p, { type: 'town', at: pick(s.spots.town) });
+      else if (s.canDev) await send(p, { type: 'dev' });
+      else if (s.spots.road.length) await send(p, { type: 'road', at: pick(s.spots.road) });
+      else await send(p, { type: 'end' });
+    }
+    for (const k of ['hands', 'devDeck']) assert.ok(!(k in room.state), 'hidden cards stay on the server');
+  }
+  assert.ok(traded, 'players traded');
+  if (room.status === 'playing') for (const p of players.slice(1)) await p.act(code, { type: 'leave' });
+  await Promise.all(players.map((p) => p.until((r) => r.status === 'finished', 'the result')));
+  done(players);
+  return `hexstead with ${count} players, ${moves} moves`;
+}
+
+async function solo() {
+  const [code, [p]] = await table('hexstead', ['Solo']);
+  assert.equal((await p.act(code, { type: 'start' })).status, 400, 'one player is not enough');
+  for (let i = 0; i < 3; i++) assert.equal((await p.act(code, { type: 'add-bot' })).status, 200);
+  assert.equal((await p.act(code, { type: 'add-bot' })).status, 400, 'full room');
+  await p.until((r) => r.seats.length === 4, 'three bots');
+  const bots = p.room.seats.filter((s) => s.bot), before = p.room.seats[0].color;
+  const picked = (await p.act(code, { type: 'color', color: bots[0].color })).data.seats;
+  assert.deepEqual([picked[0].color, picked[1].color], [bots[0].color, before], 'a bot swaps colors');
+  assert.equal(new Set(picked.map((s) => s.color)).size, 4);
+  // A second tab must not make the bots move twice.
+  const tab = new Player('Tab');
+  await tab.listen(code);
+  await p.act(code, { type: 'start' });
+  const started = Date.now(), end = started + 40_000, seen = new Set();
+  while (Date.now() < end && !(seen.size === 3 && p.room.state?.turnNo > 5)) {
+    await wait(60);
+    const { state: s, turn, you, status } = p.room;
+    if (status !== 'playing') continue;
+    if (turn !== you && s.phase === 'main') seen.add(turn);
+    const kinds = ['wood', 'brick', 'wool', 'wheat', 'rock'];
+    let m = null;
+    if (s.discards[you]) {
+      const cards = Object.fromEntries(kinds.map((k) => [k, 0]));
+      for (let n = s.discards[you]; n; n--) cards[kinds.find((k) => s.hand[k] > cards[k])]++;
+      m = { type: 'discard', cards };
+    } else if (turn !== you) m = s.offer && !s.offer.replies[you] ? { type: 'reply', id: s.offer.id, yes: false } : null;
+    else m = { 'first-town': { type: 'town', at: s.spots.town[0] }, 'first-road': { type: 'road', at: s.spots.road[0] }, roll: { type: 'roll' },
+      bandit: { type: 'bandit', tile: (s.bandit + 1) % 19 }, steal: { type: 'steal', from: s.victims[0] }, main: { type: 'end' } }[s.phase];
+    if (!m) continue;
+    const res = await p.move(code, m);
+    if (res.status === 200) await p.until((r) => r.version >= res.data.version, 'its own move');
+  }
+  assert.equal(seen.size, 3, 'every bot took a turn');
+  const took = Math.round((Date.now() - started) / 1000);
+  assert.ok(bots.every((b) => p.room.seats.find((s) => s.id === b.id).online));
+  assert.equal((await p.act(code, { type: 'leave' })).status, 200);
+  await tab.until((r) => r.status === 'lobby', 'the bots stopping');
+  assert.equal((await p.act(code, { type: 'join', name: 'Solo' })).data.host, (await tab.until((r) => r.seats.length === 4, 'the return')).seats.find((s) => !s.bot).id);
+  done([p, tab]);
+  return `hexstead alone with 3 bots, two rounds in ${took} s`;
+}
+
 async function accounts() {
   const [code, [a, b]] = await table('chess', ['Guest', 'Friend']);
   await a.act(code, { type: 'start' });
@@ -138,7 +236,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), island(2), island(4), solo(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);
