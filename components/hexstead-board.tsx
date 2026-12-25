@@ -29,6 +29,7 @@ export function HexsteadBoard({ room, act, busy }: { room: RoomView; act: Act; b
   const me = room.you && s.hand ? room.you : null;
   const [chosen, setChosen] = useState<Build | null>(null);
   const [panel, setPanel] = useState<'trade' | DevKind | null>(null);
+  const [deal, setDeal] = useState<Deal>({ give: bag(), want: bag() });
   const myTurn = me !== null && room.turn === me;
   const main = myTurn && s.phase === 'main' && !s.freeRoads;
   useEffect(() => {
@@ -48,6 +49,14 @@ export function HexsteadBoard({ room, act, busy }: { room: RoomView; act: Act; b
     setPanel(null);
     setChosen(chosen === what ? null : what);
   };
+  const openTrade = (k?: Res) => {
+    const from = panel === 'trade' ? deal : { give: bag(), want: bag() };
+    setChosen(null);
+    setPanel('trade');
+    setDeal(k ? { give: { ...from.give, [k]: Math.min(from.give[k] + 1, s.hand![k]) }, want: { ...from.want, [k]: 0 } } : from);
+  };
+  const offering = main && panel === 'trade';
+  const over = me !== null && total(s.hand!) > HAND_LIMIT;
   const owed = me ? s.discards[me] : 0;
   const late = Object.keys(s.discards);
 
@@ -100,17 +109,19 @@ export function HexsteadBoard({ room, act, busy }: { room: RoomView; act: Act; b
           </div>
         )}
         {owed > 0 && <Discard key={owed} hand={s.hand!} owed={owed} busy={busy} move={move} />}
-        {main && panel === 'trade' && <Trade s={s} busy={busy} move={move} onClose={() => setPanel(null)} />}
+        {main && panel === 'trade' && <Trade s={s} deal={deal} onDeal={setDeal} busy={busy} move={move} onClose={() => setPanel(null)} />}
         {me && panel && panel !== 'trade' && <DevPanel key={panel} kind={panel} s={s} busy={busy} move={move} onClose={() => setPanel(null)} />}
       </div>
 
       {me && (
         <div className="hs-bar">
-          <div className="hs-hand" aria-label={`Your hand, ${total(s.hand!)} cards`}>
+          <div className={over ? 'hs-hand over' : 'hs-hand'} role="group" aria-label={`Your hand, ${total(s.hand!)} cards${over ? `, over the limit of ${HAND_LIMIT}` : ''}`}>
             {RES.map((k) => (
-              <span key={k} className={s.hand![k] ? `hs-card n${Math.min(s.hand![k], 3)}` : 'hs-card none'} role="img" aria-label={`${s.hand![k]} ${k}`}>
+              <button key={k} className={`hs-card res ${s.hand![k] ? `n${Math.min(s.hand![k], 3)}` : 'none'}${offering && deal.give[k] ? ' offered' : ''}`}
+                disabled={!main || !s.hand![k]} aria-label={`${s.hand![k]} ${k}${main && s.hand![k] ? '. Add one to a trade' : ''}`}
+                title={over ? `Over the limit. A 7 makes you discard half` : main && s.hand![k] ? `Trade ${k}` : undefined} onClick={() => openTrade(k)}>
                 <HexCard kind={k} /><b>{s.hand![k]}</b>
-              </span>
+              </button>
             ))}
             {(Object.keys(devInfo) as DevKind[]).map((kind) => {
               const held = s.devs.filter((d) => d.kind === kind);
@@ -124,7 +135,7 @@ export function HexsteadBoard({ room, act, busy }: { room: RoomView; act: Act; b
           </div>
           <div className="hs-actions">
             <button className={panel === 'trade' ? 'hs-act on' : 'hs-act'} disabled={!main} aria-expanded={panel === 'trade'}
-              onClick={() => { setChosen(null); setPanel(panel === 'trade' ? null : 'trade'); }}>
+              onClick={() => (panel === 'trade' ? setPanel(null) : openTrade())}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h16M14 3l5 5-5 5M21 16H5M10 11l-5 5 5 5" /></svg><span>Trade</span>
             </button>
             <button className="hs-act" disabled={!s.canDev || busy} onClick={() => { setChosen(null); setPanel(null); void move({ type: 'dev' }); }}>
@@ -273,9 +284,12 @@ function Discard({ hand, owed, busy, move }: { hand: Bag; owed: number; busy: bo
   );
 }
 
-function Trade({ s, busy, move, onClose }: { s: HexsteadView; busy: boolean; move: Move; onClose: () => void }) {
-  const [give, setGive] = useState(bag());
-  const [want, setWant] = useState(bag());
+type Deal = { give: Bag; want: Bag };
+
+function Trade({ s, deal, onDeal, busy, move, onClose }: {
+  s: HexsteadView; deal: Deal; onDeal: (d: Deal) => void; busy: boolean; move: Move; onClose: () => void;
+}) {
+  const { give, want } = deal;
   const rate = s.rates!, hand = s.hand!;
   const without = (b: Bag, other: Bag) => Object.fromEntries(RES.map((k) => [k, other[k] ? 0 : b[k]])) as Bag;
   const even = RES.every((k) => give[k] % rate[k] === 0) && RES.reduce((n, k) => n + give[k] / rate[k], 0) === total(want);
@@ -288,8 +302,8 @@ function Trade({ s, busy, move, onClose }: { s: HexsteadView; busy: boolean; mov
   };
   return (
     <div className="hs-panel" role="dialog" aria-label="Trade">
-      <Picker label="You give" value={give} max={without(hand, want)} note={(k) => `${rate[k]}:1`} onChange={setGive} />
-      <Picker label="You get" value={want} max={without(bag(19, 19, 19, 19, 19), give)} onChange={setWant} />
+      <Picker label="You give" value={give} max={without(hand, want)} note={(k) => `${rate[k]}:1`} onChange={(b) => onDeal({ give: b, want })} />
+      <Picker label="You get" value={want} max={without(bag(19, 19, 19, 19, 19), give)} onChange={(b) => onDeal({ give, want: b })} />
       <div className="hs-row">
         <button className="btn" onClick={onClose}>Close</button>
         <button className="btn" disabled={busy || !ready || !even || !covers(s.bank, want)} onClick={bank}>Trade with bank</button>
@@ -390,7 +404,7 @@ export function HexsteadRules() {
       <li><b>Start.</b> Everyone places two settlements, each with a road. The second one hands you a card from each tile it touches.</li>
       <li><b>Roll.</b> Tiles with that number pay a card to every settlement on their corners, and two to every city.</li>
       <li><b>On a 7,</b> anyone holding more than {HAND_LIMIT} cards discards half. The roller moves the bandit, which blocks a tile, and steals a card from someone next to it.</li>
-      <li><b>Trade.</b> Make offers to the table, or swap 4 matching cards for 1 at the bank. Ports lower that to 3 or 2.</li>
+      <li><b>Trade.</b> Make offers to the table, or swap 4 matching cards for 1 at the bank. Tap the cards in your hand to start one. Ports lower that to 3 or 2.</li>
       <li><b>Build.</b> Roads connect everything. Settlements must be at least two edges apart, and a city replaces a settlement.</li>
       <li><b>Bonuses.</b> The longest trail of 5 or more roads earns 2 points. So do the most rangers, from 3 up.</li>
     </ol>

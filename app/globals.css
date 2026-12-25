@@ -203,6 +203,8 @@ input::placeholder { color: #6f7790; }
 .hs-card b { position: absolute; right: -5px; bottom: -4px; min-width: 25px; height: 25px; padding: 0 5px; border-radius: 13px; display: grid; place-items: center; font-size: 15px; background: var(--ink); border: 2px solid var(--text); }
 .hs-card.none { opacity: .3; } .hs-card.none b { border-color: var(--muted); }
 button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { box-shadow: 0 0 0 2px var(--yellow), 0 0 18px #ffc94d66; }
+.hs-hand button.none:hover, .hs-hand button.res:disabled:hover { transform: none; } .hs-card.offered { transform: translateY(-12px); }
+.hs-hand.over .res:not(.none) .hs-face { outline: 3px solid var(--red); outline-offset: 1px; } .hs-hand.over .res:not(.none) b { border-color: var(--red); }
 .hs-actions { display: flex; gap: 8px; align-items: stretch; }
 .hs-act { position: relative; width: 70px; height: 82px; padding: 6px 2px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s; }
 .hs-act:hover:not(:disabled) { background: #232736; border-color: #4a5268; } .hs-act:disabled { color: var(--muted); } .hs-act:disabled > svg { opacity: .35; }
@@ -221,6 +223,24 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
 .hs-offer { position: absolute; z-index: 3; top: 12px; right: 12px; padding: 12px 14px; border-radius: 14px; background: var(--raised); border: 1px solid var(--glow); box-shadow: 0 10px 40px #000a; display: grid; gap: 10px; animation: rise .15s ease-out; } .hs-offer p { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; } .hs-offer .cards { gap: 5px; }
 .how summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 36px; } .rules { display: grid; gap: 8px; font-size: 15px; color: var(--muted); } .rules b { color: var(--text); }
 .art-hexstead { width: 100%; height: 100%; background: #143c5e; }
+
+/* End-of-game stats. */
+.gs { width: 100%; max-width: 860px; margin: 0 auto; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.gs-tabs { display: flex; border-bottom: 1px solid var(--line); } .gs-tabs button { flex: 1; min-height: 46px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; } .gs-tabs button:hover { color: var(--text); } .gs-tabs [aria-selected=true] { color: var(--text); border-color: var(--yellow); } .gs-tabs button:focus-visible { outline-offset: -3px; }
+.gs-body { padding: 16px; display: grid; gap: 16px; } .gs-body > p { color: var(--muted); font-size: 14px; }
+.gs-list { display: grid; gap: 18px; } .gs-list li { display: grid; gap: 8px; }
+.gs-head { display: flex; align-items: center; gap: 8px; } .gs-head b { margin-right: auto; } .gs-head strong { font-size: 20px; font-weight: 800; line-height: 1.2; } .gs-head strong small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.gs-bar { display: flex; gap: 2px; height: 14px; } .gs-bar i { background: var(--part); min-width: 4px; } .gs-bar i:first-child { border-radius: 4px 0 0 4px; } .gs-bar i:last-child { border-radius: 0 4px 4px 0; } .gs-bar i:only-child { border-radius: 4px; }
+.gs-bar [class^='r-'] { --part: var(--r); }
+.gs-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--muted); } .gs-facts span { display: inline-flex; align-items: center; gap: 5px; } .gs-facts b { color: var(--text); } .gs-facts .zero { opacity: .5; } .gs-facts i { width: 10px; height: 10px; border-radius: 3px; background: var(--part); } .gs-facts .chip { width: 19px; height: 19px; }
+.p-towns { --part: #3987e5; } .p-cities { --part: #d95926; } .p-trail { --part: #199e70; } .p-guard { --part: #c98500; } .p-landmarks { --part: #9085e9; }
+.gs-dice { display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; height: 210px; } .gs-dice li { display: grid; grid-template-rows: 1fr 26px; text-align: center; font-weight: 700; font-size: 14px; }
+.gs-dice div { position: relative; border-bottom: 1px solid #4a5268; } .gs-dice i { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: min(100%, 38px); border-radius: 4px 4px 0 0; background: #5f7fb8; } .gs-dice li:hover i { background: #7d9dd6; }
+.gs-dice b { position: absolute; left: 0; right: 0; font-size: 13px; line-height: 20px; } .gs-dice u { position: absolute; left: 50%; translate: -50% 50%; width: min(100%, 46px); height: 2px; background: var(--yellow); } .gs-dice span { line-height: 26px; color: var(--muted); }
+.gs-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; } .gs-key > span { display: inline-flex; align-items: center; gap: 6px; } .gs-key .bar-key { width: 12px; height: 12px; border-radius: 3px; background: #5f7fb8; } .gs-key .line-key { width: 16px; height: 2px; background: var(--yellow); } .gs-key em { margin-left: auto; font-style: normal; color: var(--muted); }
+.gs-time { display: block; width: 100%; height: 220px; touch-action: pan-y; } .gs-time path { fill: none; stroke: var(--name); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .gs-time line { stroke: var(--line); vector-effect: non-scaling-stroke; } .gs-time .cross { stroke: var(--muted); }
+.gs-plot { display: grid; grid-template-columns: 22px 1fr; } .gs-plot .axis { position: relative; font-size: 12px; color: var(--muted); } .gs-plot .axis span { position: absolute; translate: 0 -50%; } .gs-plot .ends { grid-column: 2; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.gs-scroll { overflow-x: auto; } .gs-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; } .gs-table th, .gs-table td { padding: 8px 6px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); } .gs-table thead th { border: 0; color: var(--muted); font-weight: 500; } .gs-table th:first-child { text-align: left; } .gs-table .swab { margin-right: 8px; }
 
 .sq-light { background: #7e8db0; } .sq-dark { background: #3c4763; }
 .piece { width: 88%; display: block; stroke-width: 1.60; stroke-linejoin: round; }
@@ -270,6 +290,7 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
   .dice { right: 8px; top: 8px; bottom: auto; gap: 5px; } .die { width: 32px; } .hs-offer { top: 8px; left: 8px; right: 8px; }
   .hs-bar { flex-direction: column-reverse; align-items: stretch; gap: 12px; } .hs-hand { padding: 6px 6px 4px 0; } .hs-card { flex: 1 1 0; max-width: 46px; min-width: 30px; } .hs-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .hs-act { width: auto; height: 66px; gap: 1px; } .hs-go { grid-column: 1 / -1; order: -1; height: 46px; }
   .colors > div { grid-template-columns: repeat(5, 1fr); }
+  .gs-table { font-size: 13px; } .gs-table th, .gs-table td { padding: 8px 3px; } .gs-body { padding: 14px 12px; }
   .hs-log { max-height: 220px; } .picker-row { grid-template-columns: repeat(5, 48px); } .picker-row > span:first-child { grid-column: 1 / -1; line-height: 1.2; } .hs-panel { bottom: 8px; padding: 12px; }
   .seat { flex-basis: 30%; padding: 8px 10px; }
   .table { gap: 22px; }

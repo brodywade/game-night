@@ -203,6 +203,21 @@ test('ports set the bank’s prices', () => {
   for (const bad of [{ give: { wood: 3 }, want: { rock: 1 } }, { give: { wood: 2 }, want: { rock: 2 } }, { give: { wood: 2 }, want: { wood: 1 } }, { give: {}, want: {} }])
     assert.throws(() => act(s, 'a', { type: 'bank', ...bad }), /won’t take/);
 });
+test('stats count gains, losses, blocks and trades, and stay secret until the end', () => {
+  let s = own(mid(), { a: bag(2), b: bag(0, 0, 0, 0, 1) });
+  s = act(s, 'a', { type: 'offer', give: { wood: 2 }, want: { rock: 1 } });
+  s = act(s, 'b', { type: 'reply', id: s.offer!.id, yes: true });
+  s = act(s, 'a', { type: 'trade', id: s.offer!.id, with: 'b' });
+  const { a, b } = s.stats!.players;
+  assert.deepEqual([a.trades, b.trades, a.from.trades, b.from.trades, a.gained.rock, b.gained.wood], [1, 1, 1, 2, 1, 2]);
+  assert.equal(look(s, 'a').stats, null);
+
+  const tile = s.tiles.findIndex((t) => t.num === 8), blocked = { ...s, phase: 'roll' as const, rolled: false, bandit: tile, buildings: { [TILES[tile].corners[0]]: { owner: 'c', city: true } } };
+  assert.equal(act(blocked, 'a', { type: 'roll' }, dice(4, 4)).stats!.players.c.blocked, 2);
+
+  const { stats, ...old } = mid({ phase: 'roll', rolled: false });
+  assert.equal(act(old, 'a', { type: 'roll' }, dice(4, 4)).stats, undefined, 'rounds from before stats still work');
+});
 test('offers need a yes, and the player whose turn it is picks the partner', () => {
   const s = own(mid(), { a: bag(2), b: bag(0, 1), c: bag(0, 1) });
   let t = act(s, 'a', { type: 'offer', give: { wood: 1 }, want: { brick: 1 } });
@@ -284,6 +299,16 @@ test('simulated games finish by the rules, with every card accounted for', (t) =
         }
       }
       assert.ok(points(s, s.winner!) >= TARGET);
+      // The stats have to agree with what actually happened.
+      const st = look(s, null).stats!, sum = (o: object) => Object.values(o).reduce((x, y) => x + y, 0);
+      assert.equal(sum(st.rolls), s.turnNo - (s.rolled ? 0 : 1));
+      assert.equal(sum(names.map((n) => st.players[n].turns)), s.turnNo);
+      assert.deepEqual(st.history.at(-1), [s.turnNo, Object.fromEntries(s.order.map((n) => [n, points(s, n)]))]);
+      for (const n of names) {
+        assert.equal(sum(st.parts[n]), points(s, n));
+        assert.equal(sum(st.players[n].from), total(st.players[n].gained));
+      }
+      assert.equal(sum(names.map((n) => st.players[n].from.steals)), sum(names.map((n) => st.players[n].lost.steals)));
       for (const i of Object.keys(s.buildings)) assert.ok(SPOTS[Number(i)].next.every((n) => !s.buildings[n]));
       wins[s.order.indexOf(s.winner!)]++;
       rounds.push(s.turnNo / count);

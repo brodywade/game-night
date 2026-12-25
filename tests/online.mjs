@@ -66,7 +66,7 @@ async function chess() {
   assert.equal((await b.act(code, { type: 'start' })).status, 400, 'only the host starts');
   assert.equal((await watcher.act(code, { type: 'join', name: 'W' })).status, 400, 'full room');
   await a.act(code, { type: 'start' });
-  await b.until((r) => r.status === 'playing', 'the start');
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
   const white = a.room.state.white === a.room.you ? a : b, black = white === a ? b : a;
   assert.equal((await black.move(code, { type: 'move', from: 'e7', to: 'e5' })).status, 400);
   assert.equal((await watcher.move(code, { type: 'move', from: 'e2', to: 'e4' })).status, 400);

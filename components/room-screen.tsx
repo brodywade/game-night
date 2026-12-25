@@ -6,6 +6,7 @@ import { catalog, COLORS } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { HexsteadBoard, HexsteadRules } from './hexstead-board.tsx';
+import { gameLength, HexsteadStats } from './hexstead-stats.tsx';
 import { House } from './hexstead-art.tsx';
 import { LastCardBoard } from './last-card-board.tsx';
 import { useNickname } from './nickname.ts';
@@ -53,6 +54,7 @@ export function RoomScreen({ code, accountName }: { code: string; accountName: s
         </p>
       ))}
       {room.status === 'finished' && <ResultBanner room={room} act={act} busy={busy} />}
+      {room.status === 'finished' && room.game === 'hexstead' && room.state && <HexsteadStats room={room} />}
       {room.state && <Board room={room} act={act} busy={busy} />}
       {room.status !== 'playing' && <Lobby room={room} act={act} busy={busy} accountName={accountName} />}
     </main>
@@ -89,6 +91,7 @@ function ResultBanner({ room, act, busy }: { room: RoomView; act: Act; busy: boo
     <div className="result" role="status">
       <strong>{!winner ? 'It’s a draw' : winner === room.you ? 'You win!' : `${name} wins`}</strong>
       <span>{!winner ? reason : room.game === 'chess' ? reason.replace(/^wins,? ?/, '').replace(/^./, (c) => c.toUpperCase()) : `${name} ${name === 'You' ? reason.replace('their', 'your').replace(/^is/, 'are') : reason}`}</span>
+      {room.game === 'hexstead' && room.state?.turnNo > 0 && <span>{gameLength(room.state)}</span>}
       {ready && <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>Play again</button>}
     </div>
   );

@@ -17,6 +17,21 @@ export type LogEntry = {
   count?: number; dev?: DevKind; res?: Res; /** Stolen card, only sent to the two players involved. */ secret?: Res;
 };
 
+export type GainFrom = 'rolls' | 'trades' | 'bank' | 'steals' | 'cards';
+export type LossTo = 'steals' | 'discards' | 'corner';
+export type PlayerStats = {
+  turns: number; gained: Bag; from: Record<GainFrom, number>; lost: Record<LossTo, number>;
+  /** Cards the bandit kept this player from getting. */ blocked: number;
+  trades: number; bought: number;
+};
+export type Stats = {
+  /** Times each total came up, by total. */ rolls: number[];
+  players: Record<string, PlayerStats>;
+  /** Turn number and everyone's points, at the start of each round and at the end. */ history: [number, Record<string, number>][];
+};
+/** Where a player's final points came from. */
+export type PointParts = Record<'towns' | 'cities' | 'trail' | 'guard' | 'landmarks', number>;
+
 export type State = {
   order: string[];
   /** Fixed number per player, for piece colors. */
@@ -32,6 +47,7 @@ export type State = {
   discards: Record<string, number>; freeRoads: number; devPlayed: boolean;
   offer: Offer | null; offers: number; /** Turn of the latest offer, so bots ask once a turn. */ askedOn: number;
   winner: string | null; reason: string; log: LogEntry[];
+  /** Missing from rounds that began before stats were kept. */ stats?: Stats;
 };
 
 export const TARGET = 10;
@@ -48,6 +64,22 @@ const shift = (b: Bag, change: Bag, sign: 1 | -1) => RES.forEach((k) => (b[k] +=
 /** Moves goods between a player and the bank, so the 19 of each always add up. */
 const pay = (s: State, player: string, cost: Bag) => { shift(s.hands[player], cost, -1); shift(s.bank, cost, 1); };
 const gain = (s: State, player: string, goods: Bag) => { shift(s.hands[player], goods, 1); shift(s.bank, goods, -1); };
+
+const newStats = (): PlayerStats => ({
+  turns: 0, gained: bag(), from: { rolls: 0, trades: 0, bank: 0, steals: 0, cards: 0 }, lost: { steals: 0, discards: 0, corner: 0 }, blocked: 0, trades: 0, bought: 0,
+});
+/** Adds to the end-of-game stats. Never affects play. */
+function track(s: State, player: string, change: (own: PlayerStats) => void) {
+  const own = s.stats?.players[player];
+  if (own) change(own);
+}
+const trackGain = (s: State, player: string, from: GainFrom, goods: Bag) =>
+  track(s, player, (own) => { shift(own.gained, goods, 1); own.from[from] += total(goods); });
+function trackPoints(s: State, of: (s: State, player: string) => number) {
+  if (!s.stats) return;
+  const now: Stats['history'][number] = [s.turnNo, Object.fromEntries(s.order.map((p) => [p, of(s, p)]))];
+  s.stats.history = [...s.stats.history.filter(([turn]) => turn !== s.turnNo), now];
+}
 
 function shuffle<T>(items: T[], rng: Rng): T[] {
   const a = [...items];
@@ -147,7 +179,11 @@ function log(s: State, entry: Omit<LogEntry, 'n'>) {
 function produce(s: State, roll: number) {
   const due = Object.fromEntries(s.order.map((p) => [p, bag()]));
   s.tiles.forEach((t, i) => {
-    if (t.num !== roll || i === s.bandit || t.kind === 'badlands') return;
+    if (t.num !== roll || t.kind === 'badlands') return;
+    if (i === s.bandit) {
+      for (const c of TILES[i].corners) if (s.buildings[c]) track(s, s.buildings[c].owner, (own) => { own.blocked += s.buildings[c].city ? 2 : 1; });
+      return;
+    }
     for (const c of TILES[i].corners) if (s.buildings[c]) due[s.buildings[c].owner][t.kind] += s.buildings[c].city ? 2 : 1;
   });
   for (const k of RES) {
@@ -159,6 +195,7 @@ function produce(s: State, roll: number) {
   for (const p of s.order) {
     if (!total(due[p])) continue;
     gain(s, p, due[p]);
+    trackGain(s, p, 'rolls', due[p]);
     log(s, { player: p, type: 'gather', got: due[p] });
   }
 }
@@ -171,6 +208,8 @@ function steal(s: State, player: string, from: string, rng: Rng) {
   const res = cards[rng(cards.length)];
   s.hands[from][res] -= 1;
   s.hands[player][res] += 1;
+  trackGain(s, player, 'steals', { ...bag(), [res]: 1 });
+  track(s, from, (own) => { own.lost.steals += 1; });
   log(s, { player, type: 'steal', other: from, secret: res });
   s.phase = s.rolled ? 'main' : 'roll';
 }
@@ -180,6 +219,7 @@ function checkWin(s: State) {
   if (s.winner || s.placing.length || points(s, player) < TARGET) return;
   s.winner = player;
   s.reason = `reached ${points(s, player)} points`;
+  trackPoints(s, points);
   s.offer = null;
 }
 
@@ -191,6 +231,8 @@ function nextTurn(s: State) {
   s.freeRoads = 0;
   s.discards = {};
   s.offer = null;
+  track(s, s.order[s.turn], (own) => { own.turns += 1; });
+  if (s.turn === 0) trackPoints(s, openPoints);
 }
 
 /** Reads a set of cards sent by a browser, rejecting anything but small whole numbers. */
@@ -224,6 +266,7 @@ export const hexstead: GameDef<State> = {
       trail: null, guard: null, placing: [...order, ...order.toReversed()], lastTown: null,
       turn: 0, turnNo: 0, phase: 'first-town', rolled: false, dice: null, discards: {}, freeRoads: 0, devPlayed: false,
       offer: null, offers: 0, askedOn: -1, winner: null, reason: '', log: [],
+      stats: { rolls: times(13, 0), players: each(newStats), history: [] },
     };
   },
 
@@ -241,6 +284,7 @@ export const hexstead: GameDef<State> = {
       if (total(cards) !== owed) throw new GameError(`Pick exactly ${owed} cards.`);
       pay(s, player, cards);
       delete s.discards[player];
+      track(s, player, (own) => { own.lost.discards += owed; });
       log(s, { player, type: 'discard', count: owed });
       if (!Object.keys(s.discards).length) s.phase = 'bandit';
       return s;
@@ -267,6 +311,7 @@ export const hexstead: GameDef<State> = {
         for (const t of SPOTS[action.at].tiles) if (s.tiles[t].kind !== 'badlands') got[s.tiles[t].kind as Res] += 1;
         if (total(got)) {
           gain(s, player, got);
+          trackGain(s, player, 'rolls', got);
           log(s, { player, type: 'gather', got });
         }
       }
@@ -323,16 +368,20 @@ export const hexstead: GameDef<State> = {
         if (total(got) !== 2) throw new GameError('Pick 2 cards.');
         if (!covers(s.bank, got)) throw new GameError('The bank doesn’t have those.');
         gain(s, player, got);
+        trackGain(s, player, 'cards', got);
         log(s, { player, type: 'play', dev: kind, got });
       } else if (kind === 'corner') {
         if (!isRes(action.res)) throw new GameError('Pick a resource.');
         let taken = 0;
         for (const p of s.order) {
           if (p === player) continue;
-          taken += s.hands[p][action.res as Res];
+          const held = s.hands[p][action.res as Res];
+          taken += held;
+          track(s, p, (own) => { own.lost.corner += held; });
           s.hands[p][action.res as Res] = 0;
         }
         hand[action.res as Res] += taken;
+        trackGain(s, player, 'cards', { ...bag(), [action.res]: taken });
         log(s, { player, type: 'play', dev: kind, res: action.res, count: taken });
       } else if (kind === 'crew') {
         if (!roadSpots(s, player).length) throw new GameError('You have nowhere to build a road.');
@@ -356,6 +405,7 @@ export const hexstead: GameDef<State> = {
       s.dice = [rng(6) + 1, rng(6) + 1];
       s.rolled = true;
       const sum = s.dice[0] + s.dice[1];
+      if (s.stats) s.stats.rolls[sum] += 1;
       log(s, { player, type: 'roll', dice: s.dice });
       if (sum === 7) {
         for (const p of s.order) if (total(s.hands[p]) > HAND_LIMIT) s.discards[p] = Math.floor(total(s.hands[p]) / 2);
@@ -394,6 +444,7 @@ export const hexstead: GameDef<State> = {
         if (!s.devDeck.length) throw new GameError('There are no development cards left.');
         pay(s, player, COST.dev);
         s.devs[player].push({ kind: s.devDeck.pop()!, turn: s.turnNo });
+        track(s, player, (own) => { own.bought += 1; });
         break;
       case 'bank': {
         const give = readBag(action.give), want = readBag(action.want), rate = rates(s, player);
@@ -403,6 +454,8 @@ export const hexstead: GameDef<State> = {
         if (!covers(s.bank, want)) throw new GameError('The bank doesn’t have those cards.');
         pay(s, player, give);
         gain(s, player, want);
+        trackGain(s, player, 'bank', want);
+        track(s, player, (own) => { own.trades += 1; });
         s.offer = null;
         log(s, { player, type: 'bank', give, got: want });
         return s;
@@ -424,6 +477,9 @@ export const hexstead: GameDef<State> = {
         if (!covers(hand, offer.give) || !covers(s.hands[other], offer.want)) throw new GameError('Someone no longer has the cards.');
         shift(hand, offer.give, -1); shift(hand, offer.want, 1);
         shift(s.hands[other], offer.want, -1); shift(s.hands[other], offer.give, 1);
+        trackGain(s, player, 'trades', offer.want);
+        trackGain(s, other, 'trades', offer.give);
+        for (const p of [player, other]) track(s, p, (own) => { own.trades += 1; });
         s.offer = null;
         log(s, { player, type: 'trade', other, give: offer.give, got: offer.want });
         return s;
@@ -465,6 +521,7 @@ export const hexstead: GameDef<State> = {
     if (s.order.length === 1) {
       s.winner = s.order[0];
       s.reason = 'is the last one on the island';
+      trackPoints(s, points);
       s.offer = null;
       return s;
     }
@@ -508,6 +565,11 @@ export const hexstead: GameDef<State> = {
         town: myTurn && (s.phase === 'first-town' || can('town')) ? townSpots(s, me!) : [],
         city: can('city') ? citySpots(s, me!) : [],
       },
+      // Stats give away hands, so they stay on the server until the end.
+      stats: s.winner && s.stats ? { ...s.stats, parts: Object.fromEntries(s.order.map((p): [string, PointParts] => [p, {
+        towns: count(s, p, false), cities: 2 * count(s, p, true), trail: s.trail === p ? 2 : 0, guard: s.guard === p ? 2 : 0,
+        landmarks: s.devs[p].filter((d) => d.kind === 'landmark').length,
+      }])) } : null,
       canDev: can('dev') && s.devDeck.length > 0,
       log: s.log.map(({ secret, ...e }) => (secret && me && (e.player === me || e.other === me) ? { ...e, secret } : e)),
     };
@@ -523,4 +585,5 @@ export type HexsteadView = Pick<State, 'order' | 'seat' | 'tiles' | 'ports' | 'b
   players: Record<string, { points: number; cards: number; devs: number; rangers: number; trail: number; hasTrail: boolean; hasGuard: boolean }>;
   left: { road: number; town: number; city: number } | null; victims: string[];
   spots: { road: number[]; town: number[]; city: number[] }; canDev: boolean; asked: boolean;
+  /** Only once the round is over. */ stats: (Stats & { parts: Record<string, PointParts> }) | null;
 };
