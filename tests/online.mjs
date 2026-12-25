@@ -218,6 +218,35 @@ async function solo() {
   return `hexstead alone with 3 bots, two rounds in ${took} s`;
 }
 
+async function trickTaking() {
+  const [code, [a, b]] = await table('river', ['Ann', 'Ben']);
+  assert.equal((await b.act(code, { type: 'top', top: 3 })).status, 400, 'only the host picks');
+  assert.equal((await a.act(code, { type: 'top', top: 28 })).status, 400, 'too many cards');
+  assert.equal((await a.act(code, { type: 'top', top: 27 })).data.top, 27);
+  await a.act(code, { type: 'add-bot' });
+  assert.equal((await a.act(code, { type: 'add-bot' })).data.top, 13, 'four players run out of cards sooner');
+  await a.act(code, { type: 'top', top: 3 });
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  assert.ok(!('hands' in a.room.state), 'hidden cards stay on the server');
+  assert.equal((await a.act(code, { type: 'top', top: 2 })).status, 400, 'no changes mid-game');
+  const end = Date.now() + 150_000;
+  while (a.room.status === 'playing' && Date.now() < end) {
+    await wait(40);
+    const p = [a, b].find((x) => x.room.turn === x.room.you && x.room.status === 'playing');
+    if (!p) continue;
+    const { state: s } = p.room;
+    const res = await p.move(code, s.phase === 'bid' ? { type: 'bid', bid: s.barred === 0 ? 1 : 0 } : { type: 'play', cardId: s.playable[0] });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    await p.until((r) => r.version >= res.data.version, 'its own move');
+  }
+  assert.equal(a.room.status, 'finished', 'the game ends');
+  assert.deepEqual(a.room.state.history.map((h) => h.cards), [1, 2, 3, 2, 1]);
+  assert.ok(a.room.result.winners.length >= 1);
+  done([a, b]);
+  return 'up and down the river, 2 people and 2 bots, up to 3 cards and back';
+}
+
 /** Plays the first allowed move until `enough`. */
 async function shuffle(p, code, enough) {
   while (!enough(p.room)) {
@@ -295,7 +324,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), island(2), island(4), solo(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), island(2), island(4), solo(), trickTaking(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

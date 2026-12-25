@@ -2,17 +2,19 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { catalog, COLORS, DEFAULT_LEVEL, LEVELS, TIMES, type TimeId } from '@/lib/games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, LEVELS, TIMES, topLimit, type TimeId } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { HexsteadBoard, HexsteadRules } from './hexstead-board.tsx';
 import { gameLength, HexsteadStats } from './hexstead-stats.tsx';
 import { House } from './hexstead-art.tsx';
 import { LastCardBoard } from './last-card-board.tsx';
+import { RiverBoard, RiverRules } from './river-board.tsx';
 import { useNickname } from './nickname.ts';
 import { useRoom, type Act } from './use-room.ts';
 
-const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard };
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard };
+const rules = { hexstead: HexsteadRules, river: RiverRules };
 
 export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
   const router = useRouter();
@@ -87,10 +89,11 @@ function ResultBanner({ room, act, busy }: { room: RoomView; act: Act; busy: boo
   const winner = room.result?.winners[0];
   const name = winner === room.you ? 'You' : room.seats.find((s) => s.id === winner)?.name ?? 'Winner';
   const reason = room.result?.reason ?? '';
+  const tied = (room.result?.winners ?? []).map((id) => (id === room.you ? 'You' : room.seats.find((s) => s.id === id)?.name ?? 'Someone')).sort((a, b) => Number(b === 'You') - Number(a === 'You'));
   return (
     <div className="result" role="status">
-      <strong>{!winner ? 'It’s a draw' : winner === room.you ? 'You win!' : `${name} wins`}</strong>
-      <span>{!winner ? reason : room.game === 'chess' ? reason.replace(/^wins,? ?/, '').replace(/^./, (c) => c.toUpperCase()) : `${name} ${name === 'You' ? reason.replace('their', 'your').replace(/^is/, 'are') : reason}`}</span>
+      <strong>{!winner ? 'It’s a draw' : tied.length > 1 ? `${new Intl.ListFormat('en').format(tied)} win` : winner === room.you ? 'You win!' : `${name} wins`}</strong>
+      <span>{!winner ? reason : tied.length > 1 ? reason.replace(/^./, (c) => c.toUpperCase()) : room.game === 'chess' ? reason.replace(/^wins,? ?/, '').replace(/^./, (c) => c.toUpperCase()) : `${name} ${name === 'You' ? reason.replace('their', 'your').replace(/^is/, 'are') : reason}`}</span>
       {room.game === 'hexstead' && room.state?.turnNo > 0 && <span>{gameLength(room.state)}</span>}
       {ready && <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>Play again</button>}
     </div>
@@ -106,6 +109,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
   const missing = min - seats.length;
   const [level, setLevel] = useState(DEFAULT_LEVEL);
   const levels = 'levels' in catalog[room.game], canAddBot = isHost && 'bots' in catalog[room.game] && seats.length < max;
+  const Rules = room.game in rules ? rules[room.game as keyof typeof rules] : null;
   const join = (e: FormEvent) => {
     e.preventDefault();
     void act({ type: 'join', name });
@@ -123,6 +127,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
           </li>
         ))}
       </ul>
+      {room.top && <TopPicker top={room.top} players={seats.length} busy={busy} onPick={isHost ? (top) => act({ type: 'top', top }) : null} />}
       {!room.you ? (
         seats.length >= max ? <p className="muted">This room is full. You can stay and watch.</p> : (
           <form className="joined" onSubmit={join}>
@@ -160,7 +165,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
       )}
       {room.time && (isHost ? <TimePicker value={room.time} busy={busy} onPick={(time) => act({ type: 'time', time })} />
         : <p className="muted">{TIMES[room.time].group ? `${TIMES[room.time].group}, ${TIMES[room.time].label}` : 'No time limit'}</p>)}
-      {room.game === 'hexstead' && !room.round && <details className="how" open><summary>How to play</summary><HexsteadRules /></details>}
+      {Rules && !room.round && <details className="how" open><summary>How to play</summary><Rules /></details>}
     </section>
   );
 }
@@ -170,6 +175,24 @@ function LevelSelect({ label, value, disabled, onChange }: { label: string; valu
     <select className="level" aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
       {LEVELS.map((n) => <option key={n} value={n}>{n} rating</option>)}
     </select>
+  );
+}
+
+/** How far the rounds climb before coming back down. Only the host can change it. */
+function TopPicker({ top, players, busy, onPick }: { top: number; players: number; busy: boolean; onPick: ((top: number) => void) | null }) {
+  const limit = topLimit(players);
+  return (
+    <div className="top-pick">
+      <div>
+        <b id="top-label">Go up to</b>
+        {onPick ? (
+          <select className="level" aria-labelledby="top-label" value={top} disabled={busy} onChange={(e) => onPick(Number(e.target.value))}>
+            {Array.from({ length: limit - 1 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n} cards</option>)}
+          </select>
+        ) : <span>{top} cards</span>}
+      </div>
+      <p className="muted">{top * 2 - 1} rounds: 1 card up to {top}, then back down to 1.{onPick && ` ${Math.max(players, 2)} players can go up to ${limit}.`}</p>
+    </div>
   );
 }
 

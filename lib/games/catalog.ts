@@ -12,7 +12,15 @@ export const catalog = {
     name: 'Hexstead', min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
     blurb: 'Roll for resources, trade with friends, and build roads, settlements and cities.',
   },
+  river: {
+    name: 'Up and Down the River', min: 2, max: 6, bots: true, rounds: true, players: '2 to 6 players',
+    blurb: 'Bid how many tricks you’ll take, then take exactly that many. Spades and two jokers are trump.',
+  },
 } as const;
+
+/** In Up and Down the River: the most cards a round can have before the 54 run out. */
+export const topLimit = (players: number) => Math.floor(54 / Math.max(players, 2));
+export const DEFAULT_TOP = 7;
 
 /** Piece colors players can pick from, in games that have them. */
 export const COLORS = ['red', 'blue', 'white', 'purple', 'green', 'orange', 'pink', 'gold', 'black'] as const;

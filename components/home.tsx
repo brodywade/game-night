@@ -5,6 +5,7 @@ import { catalog, type GameId } from '@/lib/games/catalog.ts';
 import { CardFace } from './card-face.tsx';
 import { Piece } from './chess-pieces.tsx';
 import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx';
+import { PlayingCard } from './playing-card.tsx';
 import { useNickname } from './nickname.ts';
 
 const land = [['rock', 5], ['wood', 8], ['wheat', 4], ['wool', 10], ['brick', 9], ['wheat', 6], ['wool', 3], ['rock', 11], ['wood', 12], ['wool', 5], ['brick', 8], ['wood', 4]] as const;
@@ -33,6 +34,12 @@ const art: Record<GameId, React.ReactNode> = {
       <g className="c-red"><g className="road"><line x1="-26" y1="-16" x2="-26" y2="18" className="road-edge" /><line x1="-26" y1="-16" x2="-26" y2="18" className="road-fill" /></g></g>
       <g className="building c-red" transform="translate(-26 -32)"><House /></g><g className="building c-blue" transform="translate(78 -32)"><CityHall /></g><g className="building c-purple" transform="translate(-78 58)"><House /></g>
     </svg>
+  ),
+  river: (
+    <div className="art-cards">
+      <PlayingCard card={{ id: 1, suit: 'hearts', rank: 13 }} /><PlayingCard card={{ id: 2, suit: 'spades', rank: 14 }} />
+      <PlayingCard card={{ id: 3, suit: 'spades', rank: 15 }} /><PlayingCard card={{ id: 4, suit: 'spades', rank: 16 }} />
+    </div>
   ),
 };
 

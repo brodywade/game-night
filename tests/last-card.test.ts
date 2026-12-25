@@ -97,14 +97,14 @@ test('the discard pile is reshuffled when the deck runs out, and an empty table 
 });
 test('leaving keeps the turn on the right player in both directions', () => {
   const hands = () => ({ a: filler(), b: filler(), c: filler(), d: filler() });
-  const turnAfter = (turn: number, dir: 1 | -1, who: string) => lastCard.turn(lastCard.leave(table(hands(), { turn, dir }), who));
+  const turnAfter = (turn: number, dir: 1 | -1, who: string) => lastCard.turn(lastCard.leave(table(hands(), { turn, dir }), who, rng));
   assert.equal(turnAfter(1, 1, 'b'), 'c');
   assert.equal(turnAfter(1, -1, 'b'), 'a');
   assert.equal(turnAfter(0, -1, 'a'), 'd');
   assert.equal(turnAfter(3, 1, 'd'), 'a');
   assert.equal(turnAfter(2, 1, 'a'), 'c');
   assert.equal(turnAfter(1, 1, 'd'), 'b');
-  assert.deepEqual(lastCard.result(lastCard.leave(table({ a: filler(), b: filler() }), 'a'))?.winners, ['b']);
+  assert.deepEqual(lastCard.result(lastCard.leave(table({ a: filler(), b: filler() }), 'a', rng))?.winners, ['b']);
 });
 test('views never expose another hand or the deck', () => {
   const s = lastCard.setup(['a', 'b', 'c'], seeded(7), null);

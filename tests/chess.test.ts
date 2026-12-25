@@ -39,7 +39,7 @@ test('draw offers, resigning and leaving', () => {
   assert.equal(moved.drawOffer, 'w');
   assert.equal(act(moved, 'b', { type: 'move', from: 'e7', to: 'e5' }).drawOffer, null);
   assert.deepEqual(chess.result(act(fresh(), 'w', { type: 'resign' }))?.winners, ['b']);
-  assert.deepEqual(chess.result(chess.leave(fresh(), 'b'))?.winners, ['w']);
+  assert.deepEqual(chess.result(chess.leave(fresh(), 'b', () => 0))?.winners, ['w']);
 });
 test('colors swap on a rematch', () => {
   assert.equal(chess.setup(['w', 'b'], () => 0, fresh()).white, 'b');

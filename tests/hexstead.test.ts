@@ -241,12 +241,12 @@ test('hidden cards stay hidden, and landmarks count for the win', () => {
 test('leaving returns cards, frees land and keeps the game moving', () => {
   let s = start();
   const [x, y, z] = s.order;
-  s = hexstead.leave(act(s, x, { type: 'town', at: 10 }), x);
+  s = hexstead.leave(act(s, x, { type: 'town', at: 10 }), x, rng);
   assert.deepEqual([hexstead.turn(s), s.phase, Object.keys(s.buildings).length], [y, 'first-town', 0]);
   const m = own(mid({ phase: 'discard', discards: { b: 4 } }), { b: bag(8) });
-  const n = hexstead.leave(m, 'b');
+  const n = hexstead.leave(m, 'b', rng);
   assert.deepEqual([n.phase, n.bank.wood], ['bandit', 19]);
-  assert.deepEqual(hexstead.result(hexstead.leave(s, y))?.winners, [z]);
+  assert.deepEqual(hexstead.result(hexstead.leave(s, y, rng))?.winners, [z]);
 });
 
 /** A simple player that always builds the best thing it can. */

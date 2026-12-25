@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import type { Viewer } from './identity.ts';
-import { catalog, COLORS, DEFAULT_LEVEL, isGameId, isTimeId, LEVELS, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, DEFAULT_TOP, isGameId, isTimeId, LEVELS, topLimit, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
 import { games } from './games/index.ts';
 import { GameError, type Options, type Result } from './games/types.ts';
 
@@ -22,6 +22,8 @@ export type RoomView = {
   timeLeft: number | null;
   /** The time control for the next round, in games with clocks. */
   time: TimeId | null;
+  /** The most cards a round goes up to next game, in games that let the host pick. */
+  top: number | null;
 };
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1
@@ -126,6 +128,7 @@ function present(room: Room, viewer: Viewer, away: Away): RoomView {
     botIn: nextBot(room)?.wait ?? null,
     timeLeft: room.status === 'playing' ? game.timeLeft?.(room.state) ?? null : null,
     time: 'times' in catalog[room.game] ? room.options.time ?? 'none' : null,
+    top: 'rounds' in catalog[room.game] ? Math.min(room.options.top ?? DEFAULT_TOP, topLimit(activeSeats(room).length)) : null,
   };
 }
 
@@ -146,7 +149,7 @@ function dropSeat(room: Room, seat: Seat) {
   if (room.status === 'playing') {
     // Kept until the next round so the board can still show their name.
     seat.left = true;
-    room.state = games[room.game].leave(room.state, seat.id);
+    room.state = games[room.game].leave(room.state, seat.id, rng);
   } else if (room.status === 'finished') seat.left = true;
   else room.seats = room.seats.filter((s) => s !== seat);
   if (room.host === seat.id) room.host = people(room)[0]?.id ?? room.host;
@@ -211,6 +214,15 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       if (room.status === 'playing') throw new GameError('You can change the time when the game ends.');
       room.options.time = action.time;
       return;
+    case 'top': {
+      const limit = topLimit(activeSeats(room).length);
+      if (!('rounds' in catalog[room.game]) || !Number.isInteger(action.top) || action.top < 2) throw new GameError('Pick how many cards to go up to.');
+      if (room.host !== me.id) throw new GameError('Only the host can change the rounds.');
+      if (room.status === 'playing') throw new GameError('You can change the rounds when the game ends.');
+      if (action.top > limit) throw new GameError(`With this many players you can go up to ${limit} cards.`);
+      room.options.top = action.top;
+      return;
+    }
     case 'bot-level': {
       const target = activeSeats(room).find((s) => s.id === action.seat && s.level);
       if (!target || !LEVELS.includes(action.level)) throw new GameError('Pick one of the ratings.');
