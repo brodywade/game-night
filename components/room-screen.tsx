@@ -50,7 +50,7 @@ export function RoomScreen({ code, accountName }: { code: string; accountName: s
           </button>
         </p>
       ))}
-      {room.status === 'finished' && <ResultBanner room={room} />}
+      {room.status === 'finished' && <ResultBanner room={room} act={act} busy={busy} />}
       {room.state && <Board room={room} act={act} busy={busy} />}
       {room.status !== 'playing' && <Lobby room={room} act={act} busy={busy} accountName={accountName} />}
     </main>
@@ -74,11 +74,12 @@ function Invite({ code }: { code: string }) {
   }
   return (
     <span className="invite"><span className="room-code" aria-label={`Room code ${code}`}>{code}</span>
-      <button className="btn small" onClick={share}><span aria-live="polite">{copied ? 'Link copied' : 'Invite link'}</span></button></span>
+      <button className="btn small" onClick={share}><span aria-live="polite">{copied ? 'Link copied' : 'Invite'}</span></button></span>
   );
 }
 
-function ResultBanner({ room }: { room: RoomView }) {
+function ResultBanner({ room, act, busy }: { room: RoomView; act: Act; busy: boolean }) {
+  const ready = room.you === room.host && room.seats.filter((s) => !s.left).length >= catalog[room.game].min;
   const winner = room.result?.winners[0];
   const name = winner === room.you ? 'You' : room.seats.find((s) => s.id === winner)?.name ?? 'Winner';
   const reason = room.result?.reason ?? '';
@@ -86,6 +87,7 @@ function ResultBanner({ room }: { room: RoomView }) {
     <div className="result" role="status">
       <strong>{!winner ? 'It’s a draw' : winner === room.you ? 'You win!' : `${name} wins`}</strong>
       <span>{!winner ? reason : room.game === 'chess' ? reason.replace(/^wins,? ?/, '').replace(/^./, (c) => c.toUpperCase()) : `${name} ${name === 'You' ? reason.replace('their', 'your').replace(/^is/, 'are') : reason}`}</span>
+      {ready && <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>Play again</button>}
     </div>
   );
 }
@@ -121,9 +123,9 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
           </form>
         )
       ) : missing > 0 ? (
-        <p>Send the invite link to a friend. You need {missing} more {missing === 1 ? 'player' : 'players'} to start.</p>
-      ) : isHost ? (
-        <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>{room.round ? 'Play again' : 'Start game'}</button>
+        <p>Use Invite to send a friend the link. You need {missing} more {missing === 1 ? 'player' : 'players'} to start.</p>
+      ) : isHost ? !room.round && (
+        <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>Start game</button>
       ) : <p className="muted">Waiting for {host?.name} to start.</p>}
     </section>
   );

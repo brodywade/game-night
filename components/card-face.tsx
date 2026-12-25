@@ -33,14 +33,17 @@ function Center({ kind }: { kind: string }) {
 
 export function CardFace({ card }: { card: Card }) {
   const corner = card.kind === 'wild4' ? '+4' : card.kind === 'draw2' ? '+2' : /^\d$/.test(card.kind) ? card.kind : '';
+  // Action cards need a mark in the corner too, since hands overlap on phones.
+  const glyph = { skip: 'S', reverse: 'R', wild: 'W' }[card.kind];
   return (
     <svg className={`card ${card.color ?? 'wild'}`} viewBox="0 0 70 100" aria-hidden="true">
       <rect className="card-bg" x="1" y="1" width="68" height="98" rx="8" />
-      {card.color && <><Shape color={card.color} x={8} y={8} size={11} /><Shape color={card.color} x={51} y={81} size={11} /></>}
+      {card.color && <><Shape color={card.color} x={51} y={8} size={11} /><Shape color={card.color} x={8} y={81} size={11} /></>}
       {corner && (
-        <><text x={card.color ? 61 : 9} y="19" fontSize="14" fontWeight="700" textAnchor={card.color ? 'end' : 'start'}>{corner}</text>
-          <text x={card.color ? 9 : 61} y="92" fontSize="14" fontWeight="700" textAnchor={card.color ? 'start' : 'end'}>{corner}</text></>
+        <><text x="8" y="21" fontSize="17" fontWeight="800">{corner}</text>
+          <text x="62" y="93" fontSize="17" fontWeight="800" textAnchor="end">{corner}</text></>
       )}
+      {glyph && <text x="8" y="20" fontSize="15" fontWeight="800">{glyph}</text>}
       <Center kind={card.kind} />
     </svg>
   );

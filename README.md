@@ -1,0 +1,32 @@
+# Game Night
+
+Board and card games to play online with friends. Create a room, share the link, play. No account needed; signing in keeps your win record.
+
+Games so far: **Last Card** (2 to 8 players, color and number matching) and **Chess**.
+
+## Run it locally
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+npm run db    # local database, leave it running
+npm run dev   # in a second terminal, then open http://localhost:3000
+```
+
+`npm test` checks the game rules. `npm run test:online` plays full rounds against the running site.
+
+## Deploy to Vercel
+
+1. Import the repository as a Vercel project.
+2. Add a Neon Postgres database from the project's Storage tab. It sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. Add `BETTER_AUTH_SECRET` (`openssl rand -base64 32`).
+4. Deploy. Tables are created during the build.
+
+## Add a game
+
+1. Write the rules in `lib/games/<name>.ts` as a `GameDef`. `view` decides what each player may see.
+2. Register it in `lib/games/catalog.ts` and `lib/games/index.ts`.
+3. Add its board to `boards` in `components/room-screen.tsx` and its artwork in `components/home.tsx`.
+
+Rooms, invites, live updates, reconnecting, rematches and stats then work without further changes.
