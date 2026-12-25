@@ -251,6 +251,10 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
 .sq-light { background: #7e8db0; } .sq-dark { background: #3c4763; }
 .piece { width: 88%; display: block; stroke-width: 1.60; stroke-linejoin: round; }
 .piece.white { fill: #f7f8fc; stroke: #12141c; } .piece.black { fill: #12141c; stroke: #c9d3ec; }
+.played { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin: 4px auto 18px; text-align: center; min-height: 118px; }
+.played > div { display: grid; gap: 2px; min-width: 210px; padding: 12px 20px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.played strong { font-size: 40px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; } .played .muted { font-size: 14px; }
+.played progress { width: 160px; height: 6px; accent-color: var(--accent); }
 .chess { display: flex; justify-content: center; gap: 28px; }
 .board-side { width: min(100%, calc(100dvh - 250px)); min-width: min(100%, 320px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .board-wrap { position: relative; }

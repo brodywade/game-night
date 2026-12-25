@@ -6,7 +6,7 @@ Play it at https://game-night-one-ruddy.vercel.app
 
 Games so far: **Last Card** (2 to 8 players, color and number matching), **Chess** (bullet, blitz, rapid or no time limit, against a friend or a bot rated 100 to 2000), **Hexstead** (2 to 4 players: roll, trade, and build roads, settlements and cities, with bots if you're short of friends), and **Up and Down the River** (2 to 6 players: bid your tricks exactly, with spades and two jokers as trump, against friends or bots).
 
-Bot ratings are a guide: the levels are spaced by playing the bots against each other, not measured against rated players.
+Bot ratings are a guide: the levels are spaced by playing the bots against each other, not measured against rated players. After a chess game, each person's moves are reviewed and rated on the same scale.
 
 Hexstead has its own name, artwork, card names and rules text, and a new island every round. It isn't affiliated with or endorsed by any board game publisher.
 

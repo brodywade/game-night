@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { catalog, COLORS, DEFAULT_LEVEL, LEVELS, TIMES, topLimit, type TimeId } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
+import { ChessRating } from './chess-rating.tsx';
 import { HexsteadBoard, HexsteadRules } from './hexstead-board.tsx';
 import { gameLength, HexsteadStats } from './hexstead-stats.tsx';
 import { House } from './hexstead-art.tsx';
@@ -56,6 +57,7 @@ export function RoomScreen({ code, accountName }: { code: string; accountName: s
         </p>
       ))}
       {room.status === 'finished' && <ResultBanner room={room} act={act} busy={busy} />}
+      {room.status === 'finished' && room.game === 'chess' && room.state && <ChessRating room={room} />}
       {room.status === 'finished' && room.game === 'hexstead' && room.state && <HexsteadStats room={room} />}
       {room.state && <Board room={room} act={act} busy={busy} />}
       {room.status !== 'playing' && <Lobby room={room} act={act} busy={busy} accountName={accountName} />}
