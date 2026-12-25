@@ -89,7 +89,7 @@ export function LastCardBoard({ room, act, busy }: { room: RoomView; act: Act; b
         <>
           <div className="lc-actions">
             {s.exposed === me && room.turn && <button className="btn loud" disabled={busy} onClick={() => move({ type: 'call' })}>Call “last card” now!</button>}
-            {target && room.turn && <button className="btn loud" disabled={busy} onClick={() => move({ type: 'catch' })}>Catch {nameOf(target)}!</button>}
+            {target && room.turn && <CatchButton key={room.version} delay={s.catchIn} name={nameOf(target)} busy={busy} onCatch={() => move({ type: 'catch' })} />}
             {myTurn && s.hand.length === 2 && s.playable.length > 0 && (
               <button className={calling ? 'btn pressed' : 'btn'} aria-pressed={calling} onClick={() => setCalling(!calling)}>
                 {calling ? 'Calling “last card” with this play' : 'Call “last card”'}
@@ -113,6 +113,16 @@ export function LastCardBoard({ room, act, busy }: { room: RoomView; act: Act; b
       )}
     </div>
   );
+}
+
+/** Stays disabled for the head start the other player gets to call it themselves. */
+function CatchButton({ delay, name, busy, onCatch }: { delay: number; name: string; busy: boolean; onCatch: () => void }) {
+  const [ready, setReady] = useState(delay <= 0);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), delay);
+    return () => clearTimeout(timer);
+  }, [delay]);
+  return <button className="btn loud" disabled={!ready || busy} onClick={onCatch}>Catch {name}!</button>;
 }
 
 function describe(e: LogEntry, nameOf: (id: string) => string): string {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeck, lastCard, type Card, type State } from '../lib/games/last-card.ts';
+import { buildDeck, lastCard, type Card, type LastCardView, type State } from '../lib/games/last-card.ts';
 
 function seeded(seed: number) {
   let x = seed;
@@ -66,7 +66,8 @@ test('a drawn card can be played or passed, an unplayable one ends the turn', ()
   const bad = lastCard.act(table({ a: filler(), b: filler() }), 'a', { type: 'draw' }, rng);
   assert.equal(lastCard.turn(bad), 'b');
 });
-test('calling, catching, and the catch window closing', () => {
+test('calling, catching, and the catch window closing', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const r = c('red', '2');
   const s = table({ a: [r, c('blue', '9')], b: filler(), c: filler() });
   assert.equal(play(s, 'a', r, { call: true }).exposed, null);
@@ -74,6 +75,14 @@ test('calling, catching, and the catch window closing', () => {
   assert.equal(quiet.exposed, 'a');
   assert.throws(() => lastCard.act(quiet, 'a', { type: 'catch' }, rng), /Too late/);
   assert.equal(lastCard.act(quiet, 'a', { type: 'call' }, rng).exposed, null);
+  // Nobody can catch during the first two seconds, but the player can call throughout.
+  const wait = () => (lastCard.view(quiet, 'c') as LastCardView).catchIn;
+  assert.equal(wait(), 2000);
+  assert.throws(() => lastCard.act(quiet, 'c', { type: 'catch' }, rng), /Too soon/);
+  t.mock.timers.tick(1999);
+  assert.throws(() => lastCard.act(quiet, 'c', { type: 'catch' }, rng), /Too soon/);
+  t.mock.timers.tick(1);
+  assert.equal(wait(), 0);
   assert.equal(lastCard.act(quiet, 'c', { type: 'catch' }, rng).hands.a.length, 3);
   const moved = lastCard.act(quiet, 'b', { type: 'draw' }, rng);
   assert.throws(() => lastCard.act(moved, 'c', { type: 'catch' }, rng), /Too late/);

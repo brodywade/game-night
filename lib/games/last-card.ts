@@ -16,6 +16,8 @@ export type State = {
   drawn: number | null;
   /** Player holding one card who has not called it yet. */
   exposed: string | null;
+  /** When they became exposed. Missing in rounds started before this existed. */
+  exposedAt?: number;
   winner: string | null;
   reason: string;
   log: LogEntry[];
@@ -23,6 +25,8 @@ export type State = {
 
 export const COLORS: Color[] = ['red', 'yellow', 'green', 'blue'];
 const HAND_SIZE = 7;
+/** Head start to call "last card" before anyone else may catch you. */
+export const CATCH_DELAY_MS = 2000;
 
 export function buildDeck(): Card[] {
   const cards: Omit<Card, 'id'>[] = [];
@@ -44,6 +48,7 @@ function shuffle<T>(items: T[], rng: Rng): T[] {
   return a;
 }
 
+const catchIn = (s: State) => (s.exposed ? Math.max(0, (s.exposedAt ?? 0) + CATCH_DELAY_MS - Date.now()) : 0);
 const top = (s: State) => s.discard[s.discard.length - 1];
 
 export function canPlay(s: Pick<State, 'color' | 'discard'>, hand: Card[], card: Card): boolean {
@@ -109,6 +114,7 @@ export const lastCard: GameDef<State> = {
     if (action?.type === 'catch') {
       const target = s.exposed;
       if (!target || target === player) throw new GameError('Too late, nobody to catch.');
+      if (catchIn(s) > 0) throw new GameError('Too soon, give them a moment to call it.');
       const count = drawCards(s, target, 2, rng).length;
       s.exposed = null;
       log(s, { player, type: 'catch', target, count });
@@ -155,7 +161,10 @@ export const lastCard: GameDef<State> = {
     }
     if (hand.length === 1) {
       if (action.call === true) log(s, { player, type: 'call' });
-      else s.exposed = player;
+      else {
+        s.exposed = player;
+        s.exposedAt = Date.now();
+      }
     }
 
     const next = () => s.order[(((s.turn + s.dir) % s.order.length) + s.order.length) % s.order.length];
@@ -209,6 +218,8 @@ export const lastCard: GameDef<State> = {
       dir: s.dir,
       drawn: myTurn ? s.drawn : null,
       exposed: s.exposed,
+      // Time left rather than a timestamp, so players' clocks don't have to agree.
+      catchIn: catchIn(s),
       deckCount: s.deck.length,
       log: s.log,
     };
@@ -220,5 +231,5 @@ export const lastCard: GameDef<State> = {
 
 export type LastCardView = {
   order: string[]; counts: Record<string, number>; hand: Card[]; playable: number[]; top: Card; color: Color;
-  dir: 1 | -1; drawn: number | null; exposed: string | null; deckCount: number; log: LogEntry[];
+  dir: 1 | -1; drawn: number | null; exposed: string | null; catchIn: number; deckCount: number; log: LogEntry[];
 };
