@@ -136,7 +136,9 @@ async function accounts() {
   return 'account created mid-game keeps its win';
 }
 
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), accounts()]);
+// Accounts are only tested locally, so a live site never collects fake users.
+const local = new URL(base).hostname === 'localhost';
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

@@ -2,6 +2,8 @@
 
 Board and card games to play online with friends. Create a room, share the link, play. No account needed; signing in keeps your win record.
 
+Play it at https://game-night-one-ruddy.vercel.app
+
 Games so far: **Last Card** (2 to 8 players, color and number matching) and **Chess**.
 
 ## Run it locally
