@@ -1,6 +1,6 @@
 import { getViewer } from '@/lib/identity.ts';
 import { subscribe } from '@/lib/live.ts';
-import { moveBot, normalizeCode, notify, touch, viewRoom } from '@/lib/rooms.ts';
+import { endOnTime, moveBot, normalizeCode, notify, touch, viewRoom } from '@/lib/rooms.ts';
 
 export const maxDuration = 300;
 /** End before the platform limit. The browser reconnects by itself. */
@@ -33,6 +33,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
         }), wait);
       };
 
+      // Clocks run out on the server, so closing the tab doesn't stop yours.
+      let clockTimer: ReturnType<typeof setTimeout> | undefined;
+      const planClock = (left: number | null) => {
+        clearTimeout(clockTimer);
+        if (left !== null) clockTimer = setTimeout(() => endOnTime(code).catch((error) => console.warn('Clock check failed:', (error as Error).message)), Math.max(0, left) + 20);
+      };
+
       // Wake-ups that arrive during a refresh are folded into one more refresh.
       const refresh = async () => {
         if (busy) return void (again = true);
@@ -47,6 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
               return stop();
             }
             planBot(room.version, room.botIn);
+            planClock(room.timeLeft);
             if (room.you !== seat) {
               seat = room.you;
               if (seat) await touch(code, seat).then(() => notify(code));
@@ -75,6 +83,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
         clearInterval(tick);
         clearTimeout(end);
         clearTimeout(botTimer);
+        clearTimeout(clockTimer);
         unsubscribe();
         try {
           controller.close();

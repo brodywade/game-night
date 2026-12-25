@@ -4,7 +4,9 @@ Board and card games to play online with friends. Create a room, share the link,
 
 Play it at https://game-night-one-ruddy.vercel.app
 
-Games so far: **Last Card** (2 to 8 players, color and number matching) **Chess**, and **Hexstead** (2 to 4 players: roll, trade, and build roads, settlements and cities, with bots if you're short of friends).
+Games so far: **Last Card** (2 to 8 players, color and number matching), **Chess** (bullet, blitz, rapid or no time limit, against a friend or a bot rated 100 to 2000), and **Hexstead** (2 to 4 players: roll, trade, and build roads, settlements and cities, with bots if you're short of friends).
+
+Bot ratings are a guide: the levels are spaced by playing the bots against each other, not measured against rated players.
 
 Hexstead has its own name, artwork, card names and rules text, and a new island every round. It isn't affiliated with or endorsed by any board game publisher.
 

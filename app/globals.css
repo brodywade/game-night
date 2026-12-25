@@ -86,6 +86,12 @@ input::placeholder { color: #6f7790; }
 .players li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); }
 .players b { overflow-wrap: anywhere; }
 .players .btn { margin-left: auto; }
+select.level { min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--raised); color: var(--text); border: 1px solid var(--line); font: inherit; }
+.players select.level { min-height: 36px; margin-left: auto; font-size: 14px; } .players select.level + .btn { margin-left: 0; }
+.add-bot { display: flex; gap: 8px; } .add-bot > * { flex: 1; }
+.times { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; } .times legend { font-weight: 600; margin-bottom: 10px; padding: 0; }
+.times > div { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 8px; align-items: center; } .times > div > .btn:only-child { grid-column: 1 / -1; } .times .btn { padding: 0 4px; }
+.times .btn[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--ink); opacity: 1; }
 .presence { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #4a5268; }
 .presence.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
 
@@ -246,7 +252,7 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
 .piece { width: 88%; display: block; stroke-width: 1.60; stroke-linejoin: round; }
 .piece.white { fill: #f7f8fc; stroke: #12141c; } .piece.black { fill: #12141c; stroke: #c9d3ec; }
 .chess { display: flex; justify-content: center; gap: 28px; }
-.board-side { width: min(100%, calc(100dvh - 250px)); min-width: min(100%, 320px); display: grid; gap: 8px; align-content: start; }
+.board-side { width: min(100%, calc(100dvh - 250px)); min-width: min(100%, 320px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .board-wrap { position: relative; }
 .board { display: grid; grid-template-columns: repeat(8, 1fr); border-radius: 8px; overflow: hidden; box-shadow: 0 0 60px #a9c4ff1a; }
 .square { position: relative; aspect-ratio: 1; display: grid; place-items: center; cursor: default; }
@@ -262,10 +268,13 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
 .sq-light .rank, .sq-light .file { color: #12141c; }
 .rank { top: 3px; left: 3px; } .file { bottom: 3px; right: 3px; }
 .plate { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid transparent; }
-.plate strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plate strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plate span { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .plate em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--accent); white-space: nowrap; }
 .plate.active { background: var(--panel); border-color: var(--accent); box-shadow: 0 0 20px #a9c4ff2e; }
+.plate .rating { padding: 1px 8px; border-radius: 6px; background: var(--raised); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock { margin-left: auto; min-width: 74px; padding: 3px 10px; border-radius: 8px; background: var(--raised); color: var(--muted); font-size: 20px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.plate em + .clock { margin-left: 0; } .clock.running { background: var(--text); color: var(--ink); } .clock.running.low { background: var(--red); }
 .dot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid #c9d3ec; } .dot.white { background: #f7f8fc; }
 .chess-panel { width: 250px; padding-top: 50px; display: flex; flex-direction: column; gap: 12px; }
 .chess-panel h2 { font-size: 18px; }
@@ -279,7 +288,7 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
   .home-bar { grid-template-columns: 1fr; gap: 14px; margin-top: 24px; }
   .tile-art { height: 170px; }
   .chess { flex-direction: column; align-items: center; gap: 12px; }
-  .board-side { width: 100%; }
+  .board-side { width: 100%; } .plate:has(.clock) em { display: none; } .plate em + .clock { margin-left: auto; }
   .chess-panel { width: 100%; padding: 0; }
   .chess-panel h2 { display: none; }
   .moves { display: flex; gap: 14px; max-height: none; }

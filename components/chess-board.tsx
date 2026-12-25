@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChessView } from '@/lib/games/chess.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { Piece, pieceName } from './chess-pieces.tsx';
@@ -15,6 +15,22 @@ function readFen(fen: string): Record<string, string> {
     }
   });
   return pieces;
+}
+
+/** Counts down by itself between updates. `ms` was right when it arrived. */
+function Clock({ ms, running }: { ms: number; running: boolean }) {
+  const arrived = useMemo(() => performance.now(), [ms, running]);
+  const [now, setNow] = useState(arrived);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(performance.now()), 100);
+    return () => clearInterval(timer);
+  }, [running]);
+  const left = Math.max(0, running ? ms - Math.max(0, now - arrived) : ms), low = left < 20_000;
+  // Whole seconds round up, so 0:00 only ever means the time is gone.
+  const seconds = low ? Math.floor(left / 100) / 10 : Math.ceil(left / 1000);
+  const text = `${Math.floor(seconds / 60)}:${low ? (seconds % 60).toFixed(1).padStart(4, '0') : String(seconds % 60).padStart(2, '0')}`;
+  return <time className={`clock${running ? ' running' : ''}${low ? ' low' : ''}`} role="timer" aria-label={`${text} left`}>{text}</time>;
 }
 
 export function ChessBoard({ room, act, busy }: { room: RoomView; act: Act; busy: boolean }) {
@@ -56,8 +72,10 @@ export function ChessBoard({ room, act, busy }: { room: RoomView; act: Act; busy
       <div className={room.turn === id ? 'plate active' : 'plate'}>
         <i className={`dot ${color.toLowerCase()}`} />
         <strong>{seat?.name ?? 'Player'}{id === me && ' (you)'}</strong>
+        {seat?.level && <span className="rating">{seat.level}</span>}
         <span>{color}{seat && !seat.online && ', away'}</span>
-        {room.turn === id && <em>{s.check ? 'In check' : 'To move'}</em>}
+        {room.turn === id && <em>{s.check ? 'In check' : seat?.bot ? 'Thinking' : 'To move'}</em>}
+        {s.clock && <Clock ms={s.clock[color === 'White' ? 'white' : 'black']} running={s.clock.running && room.turn === id} />}
       </div>
     );
   };

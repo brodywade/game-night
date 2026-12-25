@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { catalog, COLORS } from '@/lib/games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, LEVELS, TIMES, type TimeId } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { HexsteadBoard, HexsteadRules } from './hexstead-board.tsx';
@@ -104,6 +104,8 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
   const host = seats.find((s) => s.id === room.host);
   const isHost = room.you === room.host;
   const missing = min - seats.length;
+  const [level, setLevel] = useState(DEFAULT_LEVEL);
+  const levels = 'levels' in catalog[room.game], canAddBot = isHost && 'bots' in catalog[room.game] && seats.length < max;
   const join = (e: FormEvent) => {
     e.preventDefault();
     void act({ type: 'join', name });
@@ -115,7 +117,8 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
         {seats.map((s) => (
           <li key={s.id}>
             <i className={s.online ? 'presence on' : 'presence'} />{s.color && <i className={`swab c-${s.color}`} title={s.color} />}<b>{s.name}</b>
-            <span className="muted">{[s.id === room.you && 'you', s.id === room.host && 'host', s.bot && 'bot', !s.online && 'away'].filter(Boolean).join(', ')}</span>
+            <span className="muted">{[s.id === room.you && 'you', s.id === room.host && 'host', s.bot && (s.level && !isHost ? `bot rated ${s.level}` : 'bot'), !s.online && 'away'].filter(Boolean).join(', ')}</span>
+            {s.level && isHost && <LevelSelect label={`${s.name}’s rating`} value={s.level} disabled={busy} onChange={(next) => act({ type: 'bot-level', seat: s.id, level: next })} />}
             {s.removable && <button className="btn small" disabled={busy} onClick={() => act({ type: 'remove', seat: s.id })}>Remove</button>}
           </li>
         ))}
@@ -128,7 +131,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
           </form>
         )
       ) : missing > 0 ? (
-        <p>Use Invite to send a friend the link. You need {missing} more {missing === 1 ? 'player' : 'players'} to start.</p>
+        <p>Use Invite to send a friend the link. You need {missing} more {missing === 1 ? 'player' : 'players'} to start{canAddBot && levels ? ', or play a bot' : ''}.</p>
       ) : isHost ? !room.round && (
         <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>Start game</button>
       ) : <p className="muted">Waiting for {host?.name} to start.</p>}
@@ -149,10 +152,44 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
           </div>
         </fieldset>
       )}
-      {isHost && 'bots' in catalog[room.game] && seats.length < max && (
-        <button className="btn" disabled={busy} onClick={() => act({ type: 'add-bot' })}>Add a bot</button>
+      {canAddBot && (
+        <div className="add-bot">
+          {levels && <LevelSelect label="Bot rating" value={level} disabled={busy} onChange={setLevel} />}
+          <button className="btn" disabled={busy} onClick={() => act({ type: 'add-bot', ...(levels && { level }) })}>Add a bot</button>
+        </div>
       )}
+      {room.time && (isHost ? <TimePicker value={room.time} busy={busy} onPick={(time) => act({ type: 'time', time })} />
+        : <p className="muted">{TIMES[room.time].group ? `${TIMES[room.time].group}, ${TIMES[room.time].label}` : 'No time limit'}</p>)}
       {room.game === 'hexstead' && !room.round && <details className="how" open><summary>How to play</summary><HexsteadRules /></details>}
     </section>
+  );
+}
+
+function LevelSelect({ label, value, disabled, onChange }: { label: string; value: number; disabled: boolean; onChange: (level: number) => void }) {
+  return (
+    <select className="level" aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+      {LEVELS.map((n) => <option key={n} value={n}>{n} rating</option>)}
+    </select>
+  );
+}
+
+function TimePicker({ value, busy, onPick }: { value: TimeId; busy: boolean; onPick: (time: TimeId) => void }) {
+  const ids = Object.keys(TIMES) as TimeId[];
+  return (
+    <fieldset className="times">
+      <legend>Time per player</legend>
+      {[null, 'Bullet', 'Blitz', 'Rapid'].map((group) => (
+        <div key={group ?? 'none'}>
+          {group && <span className="muted">{group}</span>}
+          {ids.filter((id) => TIMES[id].group === group).map((id) => {
+            const { label, minutes, add } = TIMES[id];
+            return (
+              <button key={id} className="btn small" aria-pressed={id === value} disabled={busy} onClick={() => id !== value && onPick(id)}
+                aria-label={add ? `${minutes} minutes plus ${add} seconds a move` : undefined}>{label}</button>
+            );
+          })}
+        </div>
+      ))}
+    </fieldset>
   );
 }

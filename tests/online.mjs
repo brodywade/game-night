@@ -218,6 +218,65 @@ async function solo() {
   return `hexstead alone with 3 bots, two rounds in ${took} s`;
 }
 
+/** Plays the first allowed move until `enough`. */
+async function shuffle(p, code, enough) {
+  while (!enough(p.room)) {
+    await wait(40);
+    const { state: s, turn, you, status } = p.room;
+    if (status !== 'playing') return;
+    if (turn !== you) continue;
+    const res = await p.move(code, { type: 'move', from: s.legal[0].from, to: s.legal[0].to, promotion: 'q' });
+    if (res.status === 200) await p.until((r) => r.version >= res.data.version, 'its own move');
+  }
+}
+
+async function chessBots() {
+  const [code, [p]] = await table('chess', ['Solo']);
+  assert.equal((await p.act(code, { type: 'add-bot', level: 150 })).status, 400, 'an unknown rating');
+  assert.equal((await p.act(code, { type: 'time', time: '9+9' })).status, 400, 'an unknown time');
+  await p.act(code, { type: 'add-bot', level: 100 });
+  const [, bot] = (await p.until((r) => r.seats.length === 2, 'the bot')).seats;
+  assert.equal(bot.level, 100);
+  await p.act(code, { type: 'bot-level', seat: bot.id, level: 2000 });
+  await p.act(code, { type: 'time', time: '3+2' });
+  await p.until((r) => r.time === '3+2' && r.seats[1].level === 2000, 'the settings');
+  // A second tab must not make the bot move twice.
+  const tab = new Player('Tab');
+  await tab.listen(code);
+  await p.act(code, { type: 'start' });
+  await p.until((r) => r.status === 'playing', 'the start');
+  assert.equal((await p.act(code, { type: 'time', time: 'none' })).status, 400, 'no changes during a game');
+  await shuffle(p, code, (r) => r.state.moves.length >= 9);
+  const { clock, moves, fen } = p.room.state;
+  assert.ok(fen && moves.length >= 9 && clock.running && clock.white > 170_000 && clock.black > 170_000, JSON.stringify(clock));
+  const { version } = p.room;
+  await p.move(code, { type: 'offer_draw' });
+  await p.until((r) => r.version > version + 1 && !r.state.drawOffer, 'an answer to the draw offer');
+  await p.move(code, { type: 'resign' });
+  await tab.until((r) => r.status === 'finished', 'the end');
+  done([p, tab]);
+  return `chess against a bot, ${moves.length} half-moves on the clock`;
+}
+
+async function flagged() {
+  const [code, [a, b]] = await table('chess', ['Slow', 'Quick']);
+  await a.act(code, { type: 'time', time: '1+0' });
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  const [white, black] = a.room.state.white === a.room.you ? [a, b] : [b, a];
+  await white.move(code, { type: 'move', from: 'e2', to: 'e4' });
+  await black.move(code, { type: 'move', from: 'e7', to: 'e5' });
+  const start = Date.now();
+  await wait(58_000);
+  assert.equal(black.room.status, 'playing', 'the clock is not early');
+  await black.until((r) => r.status === 'finished', 'time running out');
+  const took = Date.now() - start;
+  assert.ok(took > 59_500 && took < 61_500, `ended after ${took} ms`);
+  assert.deepEqual(black.room.result, { winners: [black.room.you], reason: 'wins on time' });
+  done([a, b]);
+  return 'chess ends by itself when a minute runs out';
+}
+
 async function accounts() {
   const [code, [a, b]] = await table('chess', ['Guest', 'Friend']);
   await a.act(code, { type: 'start' });
@@ -236,7 +295,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), island(2), island(4), solo(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), island(2), island(4), solo(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

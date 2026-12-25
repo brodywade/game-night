@@ -5,8 +5,8 @@ export const catalog = {
     blurb: 'Match the color or number, empty your hand, and call it before someone catches you.',
   },
   chess: {
-    name: 'Chess', min: 2, max: 2, players: '2 players',
-    blurb: 'Full rules, no clock. Colors swap every rematch.',
+    name: 'Chess', min: 2, max: 2, bots: true, levels: true, times: true, players: '1 or 2 players',
+    blurb: 'Bullet, blitz, rapid or no time limit. Play a friend, or a bot rated 100 to 2000.',
   },
   hexstead: {
     name: 'Hexstead', min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
@@ -17,6 +17,26 @@ export const catalog = {
 /** Piece colors players can pick from, in games that have them. */
 export const COLORS = ['red', 'blue', 'white', 'purple', 'green', 'orange', 'pink', 'gold', 'black'] as const;
 export type PieceColor = (typeof COLORS)[number];
+
+/** Ratings a chess bot can have. */
+export const LEVELS = Array.from({ length: 20 }, (_, i) => (i + 1) * 100);
+export const DEFAULT_LEVEL = 800;
+
+/** Time controls: minutes each to start with, and seconds added after every move. */
+export const TIMES = {
+  none: { label: 'No time limit', group: null, minutes: 0, add: 0 },
+  '1+0': { label: '1 min', group: 'Bullet', minutes: 1, add: 0 },
+  '1+1': { label: '1 + 1', group: 'Bullet', minutes: 1, add: 1 },
+  '2+1': { label: '2 + 1', group: 'Bullet', minutes: 2, add: 1 },
+  '3+0': { label: '3 min', group: 'Blitz', minutes: 3, add: 0 },
+  '3+2': { label: '3 + 2', group: 'Blitz', minutes: 3, add: 2 },
+  '5+0': { label: '5 min', group: 'Blitz', minutes: 5, add: 0 },
+  '10+0': { label: '10 min', group: 'Rapid', minutes: 10, add: 0 },
+  '10+5': { label: '10 + 5', group: 'Rapid', minutes: 10, add: 5 },
+  '15+10': { label: '15 + 10', group: 'Rapid', minutes: 15, add: 10 },
+} as const;
+export type TimeId = keyof typeof TIMES;
+export const isTimeId = (v: unknown): v is TimeId => typeof v === 'string' && Object.hasOwn(TIMES, v);
 
 export type GameId = keyof typeof catalog;
 export const isGameId = (v: unknown): v is GameId => typeof v === 'string' && Object.hasOwn(catalog, v);

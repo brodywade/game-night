@@ -44,3 +44,30 @@ test('draw offers, resigning and leaving', () => {
 test('colors swap on a rematch', () => {
   assert.equal(chess.setup(['w', 'b'], () => 0, fresh()).white, 'b');
 });
+
+test('no time limit unless one is picked', () => {
+  assert.equal((chess.view(fresh(), 'w') as any).clock, null);
+  assert.equal(chess.timeLeft!(run('e2e4 e7e5')), null);
+});
+test('clocks start after both have moved, and add time per move', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  let s = chess.setup(['w', 'b'], () => 0, null, { time: '1+1' });
+  t.mock.timers.tick(90_000);
+  s = run('e2e4 e7e5', s);
+  assert.equal(chess.timeLeft!(s), 60_000);
+  t.mock.timers.tick(5000);
+  assert.deepEqual((chess.view(s, 'w') as any).clock, { white: 55_000, black: 60_000, add: 1000, running: true });
+  s = run('g1f3', s);
+  assert.deepEqual([s.clock!.white, chess.timeLeft!(s)], [56_000, 60_000]);
+});
+test('running out of time loses, even if you then try to move', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const s = run('e2e4 e7e5', chess.setup(['w', 'b'], () => 0, null, { time: '1+0' }));
+  t.mock.timers.tick(60_000);
+  assert.ok(chess.timeLeft!(s)! <= 0);
+  for (const end of [chess.expire!(s), run('g1f3', s)]) {
+    assert.deepEqual(chess.result(end), { winners: ['b'], reason: 'wins on time' });
+    assert.equal(chess.timeLeft!(end), null);
+    assert.equal(end.moves.length, 2);
+  }
+});

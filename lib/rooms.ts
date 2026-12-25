@@ -2,22 +2,26 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import type { Viewer } from './identity.ts';
-import { catalog, COLORS, isGameId, type GameId, type PieceColor } from './games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, isGameId, isTimeId, LEVELS, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
 import { games } from './games/index.ts';
-import { GameError, type Result } from './games/types.ts';
+import { GameError, type Options, type Result } from './games/types.ts';
 
-type Seat = { id: string; name: string; guest: string; userId: string | null; left?: boolean; bot?: boolean; color?: PieceColor };
+type Seat = { id: string; name: string; guest: string; userId: string | null; left?: boolean; bot?: boolean; level?: number; color?: PieceColor };
 type Room = {
   code: string; game: GameId; status: 'lobby' | 'playing' | 'finished'; seats: Seat[]; host: string;
-  state: any; round: number; version: number;
+  state: any; round: number; version: number; options: Options;
 };
 
 export type RoomView = {
   code: string; game: GameId; status: Room['status']; version: number; round: number; you: string | null; host: string;
-  seats: { id: string; name: string; online: boolean; left: boolean; removable: boolean; bot: boolean; color: PieceColor | null }[];
+  seats: { id: string; name: string; online: boolean; left: boolean; removable: boolean; bot: boolean; level: number | null; color: PieceColor | null }[];
   turn: string | null; result: Result | null; state: any;
   /** Milliseconds until a bot should move, or null when none is waiting to. */
   botIn: number | null;
+  /** Milliseconds until the player to move runs out of time, in games with clocks. */
+  timeLeft: number | null;
+  /** The time control for the next round, in games with clocks. */
+  time: TimeId | null;
 };
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1
@@ -113,13 +117,15 @@ function present(room: Room, viewer: Viewer, away: Away): RoomView {
     you: me && !me.left ? me.id : null,
     seats: room.seats.map((s, i) => ({
       id: s.id, name: s.name, color: 'colors' in catalog[room.game] ? s.color ?? COLORS[i] : null, left: !!s.left,
-      online: !!s.bot || awayFor(away, s.id) < ONLINE_SECONDS, bot: !!s.bot,
+      online: !!s.bot || awayFor(away, s.id) < ONLINE_SECONDS, bot: !!s.bot, level: s.level ?? null,
       removable: canRemove(room, me, s, away),
     })),
     turn: room.state ? game.turn(room.state) : null,
     result: room.state ? game.result(room.state) : null,
     state: room.state ? game.view(room.state, me?.id ?? null) : null,
     botIn: nextBot(room)?.wait ?? null,
+    timeLeft: room.status === 'playing' ? game.timeLeft?.(room.state) ?? null : null,
+    time: 'times' in catalog[room.game] ? room.options.time ?? 'none' : null,
   };
 }
 
@@ -183,7 +189,7 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       room.seats = activeSeats(room);
       dealColors(room);
       if (room.seats.length < min) throw new GameError(`You need at least ${min} players.`);
-      room.state = games[room.game].setup(room.seats.map((s) => s.id), rng, room.state);
+      room.state = games[room.game].setup(room.seats.map((s) => s.id), rng, room.state, room.options);
       room.status = 'playing';
       room.round += 1;
       return;
@@ -199,16 +205,32 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       dealColors(room);
       return;
     }
+    case 'time':
+      if (!('times' in catalog[room.game]) || !isTimeId(action.time)) throw new GameError('Pick one of the time controls.');
+      if (room.host !== me.id) throw new GameError('Only the host can change the time.');
+      if (room.status === 'playing') throw new GameError('You can change the time when the game ends.');
+      room.options.time = action.time;
+      return;
+    case 'bot-level': {
+      const target = activeSeats(room).find((s) => s.id === action.seat && s.level);
+      if (!target || !LEVELS.includes(action.level)) throw new GameError('Pick one of the ratings.');
+      if (room.host !== me.id) throw new GameError('Only the host can change the bot.');
+      if (room.status === 'playing') throw new GameError('You can change the bot when the game ends.');
+      target.level = action.level;
+      return;
+    }
     case 'add-bot': {
       if (!games[room.game].bot) throw new GameError(`${gameName} has no bots yet.`);
       if (room.host !== me.id) throw new GameError('Only the host can add bots.');
       if (room.status === 'playing') throw new GameError('You can add bots when the round ends.');
       if (activeSeats(room).length >= max) throw new GameError(`This room is full. ${gameName} takes ${max} players.`);
+      const level = 'levels' in catalog[room.game] ? action.level ?? DEFAULT_LEVEL : undefined;
+      if (level !== undefined && !LEVELS.includes(level)) throw new GameError('Pick one of the ratings.');
       const taken = new Set(activeSeats(room).map((s) => s.name.toLowerCase()));
       const free = BOT_NAMES.filter((n) => !taken.has(n.toLowerCase()));
       const id = randomBytes(5).toString('hex');
       // Real guest ids are plain hashes, so nobody can ever match this one.
-      room.seats.push({ id, name: free[rng(free.length)], guest: `bot:${id}`, userId: null, bot: true });
+      room.seats.push({ id, name: free[rng(free.length)], guest: `bot:${id}`, userId: null, bot: true, level });
       dealColors(room);
       return;
     }
@@ -264,8 +286,8 @@ async function withRoom(code: string, viewer: Viewer, change: (room: Room, away:
     }
     room.version += 1;
     await db.query(
-      `update rooms set status = $2, seats = $3, host = $4, state = $5, round = $6, version = $7, updated_at = now() where code = $1`,
-      [code, room.status, JSON.stringify(room.seats), room.host, JSON.stringify(room.state), room.round, room.version]);
+      `update rooms set status = $2, seats = $3, host = $4, state = $5, round = $6, version = $7, options = $8, updated_at = now() where code = $1`,
+      [code, room.status, JSON.stringify(room.seats), room.host, JSON.stringify(room.state), room.round, room.version, JSON.stringify(room.options)]);
     await db.query(`select pg_notify('rooms', $1)`, [code]);
     await db.query('commit');
     return present(room, viewer, away);
@@ -280,16 +302,29 @@ async function withRoom(code: string, viewer: Viewer, change: (room: Room, away:
 export const updateRoom = (code: string, viewer: Viewer & { guest: string }, action: unknown) =>
   withRoom(code, viewer, (room, away) => apply(room, viewer, action, away));
 
+const SERVER: Viewer = { guest: null, userId: null };
+const thinking = new Map<string, Promise<void>>();
+
 /**
- * Makes one bot move. Every open browser's stream asks for it, and the version
- * check lets only the first one through.
+ * Makes one bot move. Every open browser's stream asks for it. Streams on the same
+ * server share one answer, and the version check lets only the first one through.
  */
-export async function moveBot(code: string, version: number) {
-  await withRoom(code, { guest: null, userId: null }, (room) => {
-    const next = room.version === version ? nextBot(room) : null;
-    if (!next) return false;
-    const game = games[room.game], turn = game.turn(room.state);
-    const move = game.bot!.move(game.view(room.state, next.id), next.id, turn, rng);
+export function moveBot(code: string, version: number): Promise<void> {
+  const key = `${code}:${version}`;
+  let work = thinking.get(key);
+  if (!work) thinking.set(key, work = playBot(code, version).finally(() => thinking.delete(key)));
+  return work;
+}
+
+async function playBot(code: string, version: number) {
+  const { rows: [now] } = await pool.query<Room>('select * from rooms where code = $1', [code]);
+  const next = now?.version === version ? nextBot(now) : null;
+  if (!next) return;
+  // Thinking can take a while, so it happens before the room is locked.
+  const game = games[now.game], turn = game.turn(now.state), level = now.seats.find((s) => s.id === next.id)?.level;
+  const move = await game.bot!.move(game.view(now.state, next.id), next.id, turn, rng, level);
+  await withRoom(code, SERVER, (room) => {
+    if (room.version !== version) return false;
     try {
       room.state = game.act(room.state, next.id, move, rng);
     } catch (error) {
@@ -298,6 +333,15 @@ export async function moveBot(code: string, version: number) {
       console.error('A bot tried a move that is not allowed:', move, error.message);
       room.state = game.act(room.state, next.id, { type: 'end' }, rng);
     }
+  });
+}
+
+/** Ends the game if the player to move has run out of time. */
+export async function endOnTime(code: string) {
+  await withRoom(code, SERVER, (room) => {
+    const game = games[room.game];
+    if (room.status !== 'playing' || (game.timeLeft?.(room.state) ?? 1) > 0) return false;
+    room.state = game.expire!(room.state);
   });
 }
 

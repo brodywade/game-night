@@ -22,6 +22,7 @@ export const schema = `
     version int not null default 1,
     updated_at timestamptz not null default now()
   );
+  alter table rooms add column if not exists options jsonb not null default '{}';
   create index if not exists rooms_updated_at on rooms (updated_at);
   create table if not exists presence (
     code text not null references rooms (code) on delete cascade,
