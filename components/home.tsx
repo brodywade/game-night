@@ -1,0 +1,98 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useRef, useState, type FormEvent } from 'react';
+import { catalog, type GameId } from '@/lib/games/catalog.ts';
+import { CardFace } from './card-face.tsx';
+import { Piece } from './chess-pieces.tsx';
+import { useNickname } from './nickname.ts';
+
+const art: Record<GameId, React.ReactNode> = {
+  'last-card': (
+    <div className="art-cards">
+      <CardFace card={{ id: 1, color: 'blue', kind: '7' }} /><CardFace card={{ id: 2, color: 'red', kind: 'reverse' }} />
+      <CardFace card={{ id: 3, color: null, kind: 'wild' }} /><CardFace card={{ id: 4, color: 'yellow', kind: '4' }} />
+    </div>
+  ),
+  chess: (
+    <div className="art-chess">
+      {['br', '', 'bk', '', 'bn', 'wp', '', '', '', 'wq', '', 'wn', '', 'wk', '', 'bp', '', ''].map((p, i) => (
+        <span key={i} className={(i + Math.floor(i / 6)) % 2 ? 'sq-dark' : 'sq-light'}>{p && <Piece code={p} />}</span>
+      ))}
+    </div>
+  ),
+};
+
+export function Home({ accountName }: { accountName: string | null }) {
+  const router = useRouter();
+  const [name, setName] = useNickname(accountName);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [creating, setCreating] = useState<GameId | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+
+  async function create(game: GameId) {
+    if (!name.trim()) {
+      setError('Enter a nickname first, so friends know who you are.');
+      nameInput.current?.focus();
+      return;
+    }
+    setCreating(game);
+    setError('');
+    try {
+      const response = await fetch('/api/rooms', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game, name }),
+      });
+      const data = await response.json();
+      if (response.ok) return router.push(`/room/${data.code}`);
+      setError(data.error);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
+    }
+    setCreating(null);
+  }
+
+  function join(e: FormEvent) {
+    e.preventDefault();
+    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean.length !== 5) return setError('Room codes have 5 characters.');
+    router.push(`/room/${clean}`);
+  }
+
+  return (
+    <main className="home">
+      <h1>Pick a game, send the link, play.</h1>
+      <div className="home-bar">
+        <label className="field">
+          <span>Your nickname</span>
+          <input ref={nameInput} value={name} maxLength={16} autoComplete="nickname" placeholder="Nickname" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <form className="field" onSubmit={join}>
+          <label htmlFor="code">Have a room code?</label>
+          <div className="joined">
+            <input id="code" className="code-input" value={code} maxLength={5} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+              placeholder="ABCDE" onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <button className="btn">Join</button>
+          </div>
+        </form>
+      </div>
+      <p className="form-error" role="alert">{error}</p>
+      <div className="games">
+        {(Object.keys(catalog) as GameId[]).map((id) => (
+          <section key={id} className={`game-tile tile-${id}`}>
+            <div className="tile-art" aria-hidden="true">{art[id]}</div>
+            <div className="tile-body">
+              <h2>{catalog[id].name}</h2>
+              <p>{catalog[id].blurb}</p>
+              <div className="tile-foot">
+                <span>{catalog[id].players}</span>
+                <button className="btn primary" disabled={creating !== null} onClick={() => create(id)}>
+                  {creating === id ? 'Creating…' : 'Create room'}
+                </button>
+              </div>
+            </div>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}

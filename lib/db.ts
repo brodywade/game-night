@@ -1,0 +1,39 @@
+import { Pool } from 'pg';
+
+const globals = globalThis as unknown as { pool?: Pool };
+
+export const pool = (globals.pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 5 }));
+pool.removeAllListeners('error');
+// Idle connections drop when the database sleeps. The pool replaces them.
+pool.on('error', (error) => console.warn('Idle database connection closed:', error.message));
+
+export const schema = `
+  create table if not exists rooms (
+    code text primary key,
+    game text not null,
+    status text not null default 'lobby',
+    seats jsonb not null,
+    host text not null,
+    state jsonb,
+    round int not null default 0,
+    version int not null default 1,
+    updated_at timestamptz not null default now()
+  );
+  create index if not exists rooms_updated_at on rooms (updated_at);
+  create table if not exists presence (
+    code text not null references rooms (code) on delete cascade,
+    seat text not null,
+    seen_at timestamptz not null default now(),
+    primary key (code, seat)
+  );
+  create table if not exists results (
+    code text not null,
+    round int not null,
+    user_id text not null,
+    game text not null,
+    outcome text not null check (outcome in ('win', 'loss', 'draw')),
+    finished_at timestamptz not null default now(),
+    primary key (code, round, user_id)
+  );
+  create index if not exists results_user on results (user_id, game);
+`;

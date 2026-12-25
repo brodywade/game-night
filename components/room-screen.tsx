@@ -1,0 +1,130 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import { catalog } from '@/lib/games/catalog.ts';
+import type { RoomView } from '@/lib/rooms.ts';
+import { ChessBoard } from './chess-board.tsx';
+import { LastCardBoard } from './last-card-board.tsx';
+import { useNickname } from './nickname.ts';
+import { useRoom, type Act } from './use-room.ts';
+
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard };
+
+export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
+  const router = useRouter();
+  const { room, status, error, busy, act } = useRoom(code);
+  const [leaving, setLeaving] = useState(false);
+
+  if (status === 'gone')
+    return (
+      <main className="notice"><h1>This room has closed</h1><p>Rooms are removed after a week without play.</p><Link className="btn primary" href="/">Start a new one</Link></main>
+    );
+  if (!room) return <main className="notice"><p className="muted">Opening room {code}…</p></main>;
+
+  const game = catalog[room.game];
+  const Board = boards[room.game];
+  const leave = async () => {
+    if (room.status === 'playing' && !leaving) return setLeaving(true);
+    if (await act({ type: 'leave' })) router.push('/');
+  };
+  const away = room.status === 'playing' ? room.seats.filter((s) => s.removable) : [];
+
+  return (
+    <main className={`room room-${room.game}`}>
+      <div className="room-bar">
+        <h1>{game.name}</h1>
+        <Invite code={code} />
+        {status === 'connecting' && <span className="muted" role="status">Reconnecting…</span>}
+        <span className="spacer" />
+        {!room.you && room.status === 'playing' && <span className="muted">You’re watching</span>}
+        {room.you && leaving && <span className="muted">{room.game === 'chess' ? 'Leaving forfeits the game.' : 'Leave mid-round?'}</span>}
+        {room.you && leaving && <button className="btn small" onClick={() => setLeaving(false)}>Stay</button>}
+        {room.you && <button className={leaving ? 'btn small danger' : 'btn small'} disabled={busy} onClick={leave}>Leave</button>}
+      </div>
+      <p className="toast" role="alert">{error}</p>
+      {away.map((s) => (
+        <p key={s.id} className="away-note">{s.name} has been away for over a minute.
+          <button className="btn small" disabled={busy} onClick={() => act({ type: 'remove', seat: s.id })}>
+            {room.game === 'chess' ? 'Claim the win' : 'Continue without them'}
+          </button>
+        </p>
+      ))}
+      {room.status === 'finished' && <ResultBanner room={room} />}
+      {room.state && <Board room={room} act={act} busy={busy} />}
+      {room.status !== 'playing' && <Lobby room={room} act={act} busy={busy} accountName={accountName} />}
+    </main>
+  );
+}
+
+function Invite({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    const url = `${location.origin}/room/${code}`;
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Game Night', url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // Sharing was cancelled. The code stays visible to read out.
+    }
+  }
+  return (
+    <span className="invite"><span className="room-code" aria-label={`Room code ${code}`}>{code}</span>
+      <button className="btn small" onClick={share}><span aria-live="polite">{copied ? 'Link copied' : 'Invite link'}</span></button></span>
+  );
+}
+
+function ResultBanner({ room }: { room: RoomView }) {
+  const winner = room.result?.winners[0];
+  const name = winner === room.you ? 'You' : room.seats.find((s) => s.id === winner)?.name ?? 'Winner';
+  const reason = room.result?.reason ?? '';
+  return (
+    <div className="result" role="status">
+      <strong>{!winner ? 'It’s a draw' : winner === room.you ? 'You win!' : `${name} wins`}</strong>
+      <span>{!winner ? reason : room.game === 'chess' ? reason.replace(/^wins,? ?/, '').replace(/^./, (c) => c.toUpperCase()) : `${name} ${name === 'You' ? reason.replace('their', 'your').replace(/^is/, 'are') : reason}`}</span>
+    </div>
+  );
+}
+
+function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; busy: boolean; accountName: string | null }) {
+  const { min, max } = catalog[room.game];
+  const [name, setName] = useNickname(accountName);
+  const seats = room.seats.filter((s) => !s.left);
+  const host = seats.find((s) => s.id === room.host);
+  const isHost = room.you === room.host;
+  const missing = min - seats.length;
+  const join = (e: FormEvent) => {
+    e.preventDefault();
+    void act({ type: 'join', name });
+  };
+  return (
+    <section className="lobby">
+      <h2>Players <span className="muted">{seats.length} of {max}</span></h2>
+      <ul className="players">
+        {seats.map((s) => (
+          <li key={s.id}>
+            <i className={s.online ? 'presence on' : 'presence'} /><b>{s.name}</b>
+            <span className="muted">{[s.id === room.you && 'you', s.id === room.host && 'host', !s.online && 'away'].filter(Boolean).join(', ')}</span>
+            {s.removable && <button className="btn small" disabled={busy} onClick={() => act({ type: 'remove', seat: s.id })}>Remove</button>}
+          </li>
+        ))}
+      </ul>
+      {!room.you ? (
+        seats.length >= max ? <p className="muted">This room is full. You can stay and watch.</p> : (
+          <form className="joined" onSubmit={join}>
+            <input aria-label="Your nickname" placeholder="Nickname" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+            <button className="btn primary" disabled={busy || !name.trim()}>Join game</button>
+          </form>
+        )
+      ) : missing > 0 ? (
+        <p>Send the invite link to a friend. You need {missing} more {missing === 1 ? 'player' : 'players'} to start.</p>
+      ) : isHost ? (
+        <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>{room.round ? 'Play again' : 'Start game'}</button>
+      ) : <p className="muted">Waiting for {host?.name} to start.</p>}
+    </section>
+  );
+}

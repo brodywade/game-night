@@ -1,0 +1,10 @@
+node_modules
+.next
+.env*
+!.env.example
+.local-db
+.vercel
+*.tsbuildinfo
+.DS_Store
+.claude
+next-env.d.ts
