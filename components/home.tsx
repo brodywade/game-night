@@ -8,7 +8,13 @@ import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx
 import { PlayingCard } from './playing-card.tsx';
 import { useNickname } from './nickname.ts';
 
-const land = [['rock', 5], ['wood', 8], ['wheat', 4], ['wool', 10], ['brick', 9], ['wheat', 6], ['wool', 3], ['rock', 11], ['wood', 12], ['wool', 5], ['brick', 8], ['wood', 4]] as const;
+/** The middle three rows of a real board: the numbers follow the game's spiral, with the badlands out of view. */
+const land = [['rock', 9], ['wood', 5], ['wheat', 4], ['wool', 3], ['brick', 12], ['wheat', 6], ['wool', 11], ['rock', 9], ['wood', 11], ['wool', 3], ['brick', 10], ['wood', 2]] as const;
+const roads = [
+  { color: 'red', x1: -26, y1: -16, x2: -26, y2: 18 },
+  { color: 'blue', x1: 78, y1: -16, x2: 78, y2: 18 },
+  { color: 'purple', x1: -88, y1: 54, x2: -120, y2: 36 },
+];
 
 const art: Record<GameId, React.ReactNode> = {
   'last-card': (
@@ -31,7 +37,7 @@ const art: Record<GameId, React.ReactNode> = {
         const row = Math.floor(i / 4) - 1;
         return <g key={i} transform={`translate(${((i % 4) - 1.5) * 104 + (row ? 52 : 0) - 26} ${row * 90})`}><Land kind={kind} /><g transform="translate(0 19)"><NumberToken num={num} /></g></g>;
       })}
-      <g className="c-red"><g className="road"><line x1="-26" y1="-16" x2="-26" y2="18" className="road-edge" /><line x1="-26" y1="-16" x2="-26" y2="18" className="road-fill" /></g></g>
+      {roads.map(({ color, ...at }) => <g key={color} className={`c-${color} road`}><line {...at} className="road-edge" /><line {...at} className="road-fill" /></g>)}
       <g className="building c-red" transform="translate(-26 -32)"><House /></g><g className="building c-blue" transform="translate(78 -32)"><CityHall /></g><g className="building c-purple" transform="translate(-78 58)"><House /></g>
     </svg>
   ),
