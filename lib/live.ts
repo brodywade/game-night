@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { strictSsl } from './db.ts';
 
 /**
  * One database listener per server instance, shared by every open room on it.
@@ -11,7 +12,7 @@ const hub: Hub = (globals.hub ??= { rooms: new Map(), client: null, connecting: 
 async function connect() {
   if (hub.client || hub.connecting || !hub.rooms.size) return;
   hub.connecting = true;
-  const client = new Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
+  const client = new Client({ connectionString: strictSsl(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL) });
   const lost = () => {
     if (hub.client === client) hub.client = null;
     client.end().catch(() => {});

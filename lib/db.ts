@@ -1,8 +1,11 @@
 import { Pool } from 'pg';
 
+/** Always verify the database's certificate, whatever newer drivers take "require" to mean. */
+export const strictSsl = (url?: string) => url?.replace('sslmode=require', 'sslmode=verify-full');
+
 const globals = globalThis as unknown as { pool?: Pool };
 
-export const pool = (globals.pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 5 }));
+export const pool = (globals.pool ??= new Pool({ connectionString: strictSsl(process.env.DATABASE_URL), max: 5 }));
 pool.removeAllListeners('error');
 // Idle connections drop when the database sleeps. The pool replaces them.
 pool.on('error', (error) => console.warn('Idle database connection closed:', error.message));
