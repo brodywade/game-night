@@ -306,6 +306,35 @@ async function climbing() {
   return `one more ledge, 2 people and a bot, ${turns + bots} turns`;
 }
 
+async function scorecards() {
+  const [code, [a, b]] = await table('quintet', ['Ann', 'Ben']);
+  await a.act(code, { type: 'add-bot' });
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  const idle = [a, b].find((p) => p.room.turn !== p.room.you), bot = a.room.seats.find((s) => s.bot).id;
+  assert.equal((await idle.move(code, { type: 'roll' })).status, 400, 'only on your turn');
+  const boxes = ['chance', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'three', 'four', 'house', 'small', 'large', 'quintet'];
+  const end = Date.now() + 150_000;
+  while (a.room.status === 'playing' && Date.now() < end) {
+    await wait(40);
+    const p = [a, b].find((x) => x.room.turn === x.room.you && x.room.status === 'playing');
+    if (!p) continue;
+    const { state: s, you } = p.room;
+    let res;
+    // A second roll keeps the first two dice. An extra quintet may refuse the first empty box.
+    if (s.rolls < 2) res = await p.move(code, { type: 'roll', keep: s.dice ? [0, 1] : [] });
+    else for (const box of boxes.filter((x) => s.sheets[you].boxes[x] === undefined)) if ((res = await p.move(code, { type: 'score', box })).status === 200) break;
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    if (s.rolls === 1) assert.deepEqual(res.data.state.dice.slice(0, 2), s.dice.slice(0, 2), 'kept dice stay put');
+    await Promise.all([a, b].map((x) => x.until((r) => r.version >= res.data.version, 'the move')));
+  }
+  assert.equal(a.room.status, 'finished', 'the game ends');
+  assert.ok([a.room.you, b.room.you, bot].every((id) => Object.keys(a.room.state.sheets[id].boxes).length === 13), 'every card is full');
+  assert.ok(a.room.result.winners.length >= 1);
+  done([a, b]);
+  return 'quintet, 2 people and a bot, a full game';
+}
+
 /** Plays the first allowed move until `enough`. */
 async function shuffle(p, code, enough) {
   while (!enough(p.room)) {
@@ -394,7 +423,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), climbing(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), climbing(), scorecards(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

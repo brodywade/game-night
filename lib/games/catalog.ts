@@ -24,6 +24,10 @@ export const catalog = {
     name: 'One More Ledge', categories: ['board', 'dice', 'party'], min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
     blurb: 'Roll four dice, climb the columns, and stop before a bad roll costs you the lot. First to finish three wins.',
   },
+  quintet: {
+    name: 'Quintet', categories: ['dice', 'party'], min: 2, max: 6, bots: true, colors: true, players: '2 to 6 players',
+    blurb: 'Roll five dice up to three times, then fill a box on your scorecard. Go for straights, full houses and five of a kind.',
+  },
 } as const satisfies Record<string, { categories: readonly CategoryId[] } & Record<string, unknown>>;
 
 /** In Up and Down the River: the most cards a round can have before the 54 run out. */

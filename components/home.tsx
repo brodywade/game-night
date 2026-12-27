@@ -7,6 +7,7 @@ import { Piece } from './chess-pieces.tsx';
 import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx';
 import { LedgeArt } from './ledge-art.tsx';
 import { PlayingCard } from './playing-card.tsx';
+import { QuintetArt } from './quintet-art.tsx';
 import { useNickname } from './nickname.ts';
 
 /** The middle three rows of a real board: the numbers follow the game's spiral, with the badlands out of view. */
@@ -49,6 +50,7 @@ const art: Record<GameId, React.ReactNode> = {
     </div>
   ),
   ledge: <LedgeArt />,
+  quintet: <QuintetArt />,
 };
 
 const allGames = Object.keys(catalog) as GameId[];
