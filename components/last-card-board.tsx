@@ -1,9 +1,20 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { type Card, type Color, type LastCardView, type LogEntry } from '@/lib/games/last-card.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { CardBack, CardFace, cardName, Shape } from './card-face.tsx';
 import type { Act } from './use-room.ts';
+
+/** Where the other players sit, in percent of the table, clockwise from your left. You sit at the bottom. */
+const PLACES: Record<number, [number, number][]> = {
+  1: [[50, 12]],
+  2: [[15, 32], [85, 32]],
+  3: [[14, 46], [50, 12], [86, 46]],
+  4: [[14, 60], [24, 13], [76, 13], [86, 60]],
+  5: [[14, 65], [14, 31], [50, 12], [86, 31], [86, 65]],
+  6: [[14, 70], [14, 41], [30, 12], [70, 12], [86, 41], [86, 70]],
+  7: [[14, 72], [14, 43], [18, 13], [50, 12], [82, 13], [86, 43], [86, 72]],
+};
 
 const colors: Color[] = ['red', 'yellow', 'green', 'blue'];
 const rank = (c: Card) => (c.color ? colors.indexOf(c.color) : 4) * 100 + ['skip', 'reverse', 'draw2', 'wild', 'wild4'].indexOf(c.kind) * 20 + (Number(c.kind) || 0);
@@ -30,7 +41,11 @@ export function LastCardBoard({ room, act, busy }: { room: RoomView; act: Act; b
   };
 
   const mine = me ? s.order.indexOf(me) : -1;
-  const others = [...s.order.slice(mine + 1), ...s.order.slice(0, Math.max(mine, 0))];
+  const around = [...s.order.slice(Math.max(mine, 0)), ...s.order.slice(0, Math.max(mine, 0))];
+  const places: [number, number][] = [[50, 88], ...(PLACES[around.length - 1] ?? [])];
+  // The top card slides in from whoever played it.
+  const [playedX, playedY] = places[around.indexOf(s.log.findLast((e) => e.type === 'play')?.player ?? '')] ?? [50, 50];
+  const fromX = playedX - 50, fromY = playedY - 50;
   const hand = [...s.hand].sort((a, b) => rank(a) - rank(b));
   const target = s.exposed && s.exposed !== me ? s.exposed : null;
   const seated = me !== null && mine >= 0;
@@ -38,31 +53,41 @@ export function LastCardBoard({ room, act, busy }: { room: RoomView; act: Act; b
 
   return (
     <div className={`lc lc-${s.color}`}>
-      <ul className="opponents" aria-label="Other players in turn order">
-        {others.map((id) => {
-          const seat = room.seats.find((p) => p.id === id);
-          return (
-            <li key={id} className={room.turn === id ? 'seat active' : 'seat'}>
-              <span className="seat-name">{seat?.name}</span>
-              <span className="mini-hand" aria-hidden="true">{Array.from({ length: Math.min(s.counts[id], 10) }, (_, i) => <i key={i} />)}</span>
-              <span className="seat-count">{s.counts[id]} {s.counts[id] === 1 ? 'card' : 'cards'}{seat && !seat.online && ', away'}</span>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="table">
-        <div className="pile">
-          <button className={mustDraw ? 'deck can-draw' : 'deck'} disabled={!mustDraw || busy} onClick={() => move({ type: 'draw' })} aria-label="Draw a card">
-            <CardBack />
-          </button>
-          <span className="pile-label">{mustDraw ? (s.playable.length ? 'Draw' : 'Tap to draw') : `${s.deckCount} left`}</span>
-        </div>
-        <div className="pile">
-          <div className="discard" key={s.top.id} role="img" aria-label={`Top card: ${cardName(s.top)}`}><CardFace card={s.top} /></div>
-          <span className="pile-label color-label">
-            <svg viewBox="0 0 10 10" aria-hidden="true"><Shape color={s.color} /></svg>{s.color}
-          </span>
+      <div className="rv-table lc-table">
+        <div className="felt" />
+        {s.order.length > 2 && (
+          <svg className={s.dir === 1 ? 'flow' : 'flow back'} viewBox="0 0 200 100" aria-hidden="true">
+            <path d="M58 86A84 42 0 0 1 58 14M50 13L59 13.5L55 21.5M142 14A84 42 0 0 1 142 86M150 87L141 86.5L145 78.500" />
+          </svg>
+        )}
+        <ul aria-label="Players in turn order">
+          {around.map((id, i) => {
+            const seat = room.seats.find((p) => p.id === id), [x, y] = places[i], count = s.counts[id], shown = Math.min(count, 8);
+            return (
+              <li key={id} className={room.turn === id ? 'rv-seat active' : 'rv-seat'} style={{ left: `${x}%`, top: `${y}%` }}>
+                <span className="fan" aria-hidden="true">
+                  {Array.from({ length: shown }, (_, n) => <i key={n} style={{ rotate: `${(n - (shown - 1) / 2) * 7}deg` }} />)}
+                </span>
+                <span className="seat-name">{nameOf(id)}</span>
+                <span className={count === 1 ? 'seat-count last' : 'seat-count'}>{count} {count === 1 ? 'card' : 'cards'}{seat && !seat.online && ', away'}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="piles">
+          <div className="pile">
+            <button className={mustDraw ? 'deck can-draw' : 'deck'} disabled={!mustDraw || busy} onClick={() => move({ type: 'draw' })} aria-label="Draw a card">
+              <CardBack />
+            </button>
+            <span className="pile-label">{mustDraw ? (s.playable.length ? 'Draw' : 'Tap to draw') : `${s.deckCount} left`}</span>
+          </div>
+          <div className="pile">
+            <div className="discard" key={s.top.id} role="img" aria-label={`Top card: ${cardName(s.top)}`}
+              style={{ '--dx': `${fromX * 2}px`, '--dy': `${fromY * 2}px` } as CSSProperties}><CardFace card={s.top} /></div>
+            <span className="pile-label color-label">
+              <svg viewBox="0 0 10 10" aria-hidden="true"><Shape color={s.color} /></svg>{s.color}
+            </span>
+          </div>
         </div>
         {wild && (
           <div className="picker" role="dialog" aria-label="Pick a color">
@@ -80,7 +105,7 @@ export function LastCardBoard({ room, act, busy }: { room: RoomView; act: Act; b
       <div className="lc-info">
         <p className="turn-line" aria-live="polite">
           {room.turn ? (myTurn ? (s.drawn !== null ? 'Play the card you drew, or pass' : 'Your turn') : `${nameOf(room.turn)}’s turn`) : 'Round over'}
-          <span className="direction">{s.order.length > 2 && (s.dir === 1 ? 'Play moves right →' : '← Play moves left')}</span>
+          <span className="direction">{s.order.length > 2 && (s.dir === 1 ? 'Going clockwise ↻' : 'Going counterclockwise ↺')}</span>
         </p>
         <p className="log-line">{s.log.slice(-2).map((e) => describe(e, nameOf)).join(' ')}</p>
       </div>

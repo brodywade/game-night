@@ -109,21 +109,24 @@ select.level { min-height: 44px; padding: 0 12px; border-radius: 10px; backgroun
 
 .lc { --glow: var(--red); flex: 1; display: flex; flex-direction: column; gap: 14px; }
 .lc-yellow { --glow: var(--yellow); } .lc-green { --glow: var(--green); } .lc-blue { --glow: var(--blue); }
-.opponents { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .seat { flex: 0 1 150px; min-width: 96px; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 4px; transition: border-color .2s, box-shadow .2s; }
 .seat.active { border-color: var(--glow); box-shadow: 0 0 22px color-mix(in srgb, var(--glow) 35%, transparent); }
 .seat-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat-count { font-size: 14px; color: var(--muted); }
-.mini-hand { display: flex; height: 18px; }
-.mini-hand i { width: 12px; height: 18px; border-radius: 3px; background: #2b3040; border: 1px solid #566079; margin-right: -4px; }
-.table { position: relative; flex: 1; min-height: 210px; display: flex; justify-content: center; align-items: center; gap: 32px; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 24%, transparent), transparent); transition: background .3s; }
-.pile { display: grid; gap: 8px; justify-items: center; width: calc(var(--card-w) * 1.25); }
+.lc-table { --card-w: clamp(58px, 9.5dvh, 88px); min-height: clamp(320px, 46dvh, 480px); }
+.lc-table .felt { background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 34%, #161a26), color-mix(in srgb, var(--glow) 15%, #10131c)); border-color: color-mix(in srgb, var(--glow) 24%, #0a0b10); transition: background .3s, border-color .3s; }
+.lc-table .rv-seat.active { border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow), 0 0 22px color-mix(in srgb, var(--glow) 45%, transparent); }
+.lc-table .seat-count.last { color: var(--yellow); font-weight: 700; }
+.fan { display: flex; justify-content: center; height: 21px; } .fan i { width: 13px; height: 19px; margin: 0 -2.500px; border-radius: 3px; background: #2b3040; border: 1px solid #7f8aa8; transform-origin: 50% 160%; }
+.flow { position: absolute; inset: 20% 19% 21%; width: 62%; height: 59%; fill: none; stroke: var(--glow); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .4; } .flow.back { transform: scaleX(-1); }
+.piles { position: absolute; left: 50%; top: 49%; translate: -50% -50%; display: flex; gap: clamp(12px, 3vw, 28px); }
+.pile { display: grid; gap: 6px; justify-items: center; width: var(--card-w); }
 .deck, .discard { width: 100%; border-radius: 10px; }
 .deck { transition: transform .15s; }
 .deck.can-draw:hover { transform: translateY(-4px); }
 .deck.can-draw .card.back { color: var(--text); }
-.discard { animation: land .22s ease-out; }
-@keyframes land { from { transform: translateY(24px) scale(1.08) rotate(4deg); opacity: .3; } }
+.discard { animation: from-seat .28s ease-out; }
+@keyframes land { from { transform: translateY(24px) scale(1.08) rotate(4deg); opacity: .3; } } @keyframes from-seat { from { transform: translate(var(--dx), var(--dy)) scale(.6) rotate(8deg); opacity: .3; } }
 .pile-label { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .color-label { display: flex; align-items: center; gap: 6px; color: var(--glow); font-weight: 700; text-transform: capitalize; }
 .color-label svg { width: 12px; fill: currentColor; }
@@ -410,7 +413,7 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
   .gs-table { font-size: 13px; } .gs-table th, .gs-table td { padding: 8px 3px; } .gs-body { padding: 14px 12px; }
   .hs-log { max-height: 220px; } .picker-row { grid-template-columns: repeat(5, 48px); } .picker-row > span:first-child { grid-column: 1 / -1; line-height: 1.2; } .hs-panel { bottom: 8px; padding: 12px; }
   .seat { flex-basis: 30%; padding: 8px 10px; }
-  .table { gap: 22px; }
+  .lc-table { --card-w: 56px; } .lc-table .rv-seat { width: 24%; min-width: 80px; padding: 5px 6px; } .lc-table .seat-count { font-size: 12px; } .fan i { width: 11px; } .flow { display: none; } .piles { gap: 12px; }
   .room-bar { gap: 8px; }
   .room-bar h1 { font-size: 18px; }
   .invite { gap: 8px; }
