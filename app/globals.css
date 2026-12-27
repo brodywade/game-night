@@ -70,6 +70,8 @@ input::placeholder { color: #6f7790; }
 
 .room { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 clamp(12px, 3vw, 32px) 24px; flex: 1; display: flex; flex-direction: column; gap: 12px; position: relative; }
 .room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.stats tr:has(+ .vs-bots) > * { border-bottom: 0; padding-bottom: 4px; }
+.stats .vs-bots > * { padding-top: 0; color: var(--muted); font-size: 14px; font-weight: 500; } .stats .vs-bots th { padding-left: 14px; }
 .room-bar h1 { font-size: 22px; }
 .invite { display: inline-flex; align-items: center; gap: 10px; }
 .room-code { font-weight: 800; letter-spacing: .14em; color: var(--accent); }

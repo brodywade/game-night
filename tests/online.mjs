@@ -345,10 +345,21 @@ async function accounts() {
   await b.move(code, { type: 'offer_draw' });
   await a.move(code, { type: 'resign' });
   await b.until((r) => r.status === 'finished', 'the result');
-  const page = await (await fetch(`${base}/account`, { headers: { Cookie: b.cookie() } })).text();
-  assert.match(page.replaceAll('<!-- -->', ''), /Chess<\/th><td>1<\/td><td>0<\/td><td>0<\/td>/);
+  const record = async (row) => {
+    const page = await (await fetch(`${base}/account`, { headers: { Cookie: b.cookie() } })).text();
+    return page.replaceAll('<!-- -->', '').match(new RegExp(`<th[^>]*>${row}</th><td>(\\d+)</td><td>(\\d+)</td><td>(\\d+)</td>`))?.slice(1).join('-');
+  };
+  assert.equal(await record('Chess'), '1-0-0');
+  assert.equal(await record('vs bots'), '0-0-0');
+  // A game with a bot goes in its own row and leaves the record against people alone. Chess has the first such row.
+  const { data } = await b.post('/api/rooms', { game: 'chess', name: 'Friend' });
+  await b.act(data.code, { type: 'add-bot', level: 100 });
+  await b.act(data.code, { type: 'start' });
+  assert.equal((await b.move(data.code, { type: 'resign' })).data.status, 'finished');
+  assert.equal(await record('Chess'), '1-0-0');
+  assert.equal(await record('vs bots'), '0-1-0');
   done([a, b]);
-  return 'account created mid-game keeps its win';
+  return 'account created mid-game keeps its win, and bot games count separately';
 }
 
 // Accounts are only tested locally, so a live site never collects fake users.

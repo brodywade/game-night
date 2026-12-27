@@ -1,6 +1,6 @@
 # Game Night
 
-Board and card games to play online with friends. Create a room, share the link, play. No account needed; signing in keeps your win record.
+Board and card games to play online with friends. Create a room, share the link, play. No account needed; signing in keeps your win record, with games against bots counted separately.
 
 Play it at https://game-night-one-ruddy.vercel.app
 

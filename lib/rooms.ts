@@ -287,13 +287,14 @@ async function withRoom(code: string, viewer: Viewer, change: (room: Room, away:
     const result = room.status === 'playing' ? games[room.game].result(room.state) : null;
     if (result) {
       room.status = 'finished';
-      // Records are for games between people.
-      for (const seat of room.seats.some((s) => s.bot) ? [] : room.seats) {
+      // One bot at the table is enough to keep a game out of the record against people.
+      const vsBots = room.seats.some((s) => s.bot);
+      for (const seat of room.seats) {
         if (!seat.userId) continue;
         const outcome = !result.winners.length ? 'draw' : result.winners.includes(seat.id) ? 'win' : 'loss';
         await db.query(
-          `insert into results (code, round, user_id, game, outcome) values ($1, $2, $3, $4, $5) on conflict do nothing`,
-          [code, room.round, seat.userId, room.game, outcome]);
+          `insert into results (code, round, user_id, game, outcome, vs_bots) values ($1, $2, $3, $4, $5, $6) on conflict do nothing`,
+          [code, room.round, seat.userId, room.game, outcome, vsBots]);
       }
     }
     room.version += 1;
@@ -357,10 +358,10 @@ export async function endOnTime(code: string) {
   });
 }
 
-export type Stats = { game: GameId; wins: number; losses: number; draws: number };
+export type Stats = { game: GameId; vsBots: boolean; wins: number; losses: number; draws: number };
 export async function getStats(userId: string): Promise<Stats[]> {
   const { rows } = await pool.query(
-    `select game, count(*) filter (where outcome = 'win')::int as wins, count(*) filter (where outcome = 'loss')::int as losses,
-       count(*) filter (where outcome = 'draw')::int as draws from results where user_id = $1 group by game`, [userId]);
+    `select game, vs_bots as "vsBots", count(*) filter (where outcome = 'win')::int as wins, count(*) filter (where outcome = 'loss')::int as losses,
+       count(*) filter (where outcome = 'draw')::int as draws from results where user_id = $1 group by game, vs_bots`, [userId]);
   return rows;
 }

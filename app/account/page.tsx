@@ -19,10 +19,15 @@ export default async function Page() {
         <table className="stats">
           <thead><tr><th scope="col">Game</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead>
           <tbody>
-            {(Object.keys(catalog) as GameId[]).map((id) => {
-              const row = stats.find((s) => s.game === id);
-              return <tr key={id}><th scope="row">{catalog[id].name}</th><td>{row?.wins ?? 0}</td><td>{row?.losses ?? 0}</td><td>{row?.draws ?? 0}</td></tr>;
-            })}
+            {(Object.keys(catalog) as GameId[]).flatMap((id) => ('bots' in catalog[id] ? [false, true] : [false]).map((vsBots) => {
+              const row = stats.find((s) => s.game === id && s.vsBots === vsBots);
+              return (
+                <tr key={`${id}-${vsBots}`} className={vsBots ? 'vs-bots' : undefined}>
+                  <th scope="row" aria-label={vsBots ? `${catalog[id].name} vs bots` : undefined}>{vsBots ? 'vs bots' : catalog[id].name}</th>
+                  <td>{row?.wins ?? 0}</td><td>{row?.losses ?? 0}</td><td>{row?.draws ?? 0}</td>
+                </tr>
+              );
+            }))}
           </tbody>
         </table>
         <SignOut />

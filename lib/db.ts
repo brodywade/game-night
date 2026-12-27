@@ -39,5 +39,6 @@ export const schema = `
     finished_at timestamptz not null default now(),
     primary key (code, round, user_id)
   );
+  alter table results add column if not exists vs_bots boolean not null default false;
   create index if not exists results_user on results (user_id, game);
 `;
