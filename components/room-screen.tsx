@@ -10,12 +10,14 @@ import { HexsteadBoard, HexsteadRules } from './hexstead-board.tsx';
 import { gameLength, HexsteadStats } from './hexstead-stats.tsx';
 import { House } from './hexstead-art.tsx';
 import { LastCardBoard } from './last-card-board.tsx';
+import { Climber } from './ledge-art.tsx';
+import { LedgeBoard, LedgeRules } from './ledge-board.tsx';
 import { RiverBoard, RiverRules } from './river-board.tsx';
 import { useNickname } from './nickname.ts';
 import { useRoom, type Act } from './use-room.ts';
 
-const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard };
-const rules = { hexstead: HexsteadRules, river: RiverRules };
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, ledge: LedgeBoard };
+const rules = { hexstead: HexsteadRules, river: RiverRules, ledge: LedgeRules };
 
 export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
   const router = useRouter();
@@ -152,7 +154,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
               return (
                 <button key={color} className={`color c-${color}${taken ? ' taken' : ''}`} aria-label={label} title={label} aria-pressed={mine}
                   disabled={busy || taken} onClick={() => !mine && act({ type: 'color', color })}>
-                  <svg viewBox="-17 -18 34 33" aria-hidden="true"><House /></svg>
+                  {room.game === 'ledge' ? <svg viewBox="-19 -35 38 38" aria-hidden="true"><Climber /></svg> : <svg viewBox="-17 -18 34 33" aria-hidden="true"><House /></svg>}
                 </button>
               );
             })}

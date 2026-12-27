@@ -5,6 +5,7 @@ import { catalog, type GameId } from '@/lib/games/catalog.ts';
 import { CardFace } from './card-face.tsx';
 import { Piece } from './chess-pieces.tsx';
 import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx';
+import { LedgeArt } from './ledge-art.tsx';
 import { PlayingCard } from './playing-card.tsx';
 import { useNickname } from './nickname.ts';
 
@@ -47,6 +48,7 @@ const art: Record<GameId, React.ReactNode> = {
       <PlayingCard card={{ id: 3, suit: 'spades', rank: 15 }} /><PlayingCard card={{ id: 4, suit: 'spades', rank: 16 }} />
     </div>
   ),
+  ledge: <LedgeArt />,
 };
 
 export function Home({ accountName }: { accountName: string | null }) {

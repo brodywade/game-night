@@ -16,6 +16,10 @@ export const catalog = {
     name: 'Up and Down the River', min: 2, max: 6, bots: true, rounds: true, players: '2 to 6 players',
     blurb: 'Bid how many tricks you’ll take, then take exactly that many. Spades and two jokers are trump.',
   },
+  ledge: {
+    name: 'One More Ledge', min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
+    blurb: 'Roll four dice, climb the columns, and stop before a bad roll costs you the lot. First to finish three wins.',
+  },
 } as const;
 
 /** In Up and Down the River: the most cards a round can have before the 54 run out. */
