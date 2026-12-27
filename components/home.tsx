@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { catalog, type GameId } from '@/lib/games/catalog.ts';
+import { CATEGORIES, catalog, type CategoryId, type GameId } from '@/lib/games/catalog.ts';
 import { CardFace } from './card-face.tsx';
 import { Piece } from './chess-pieces.tsx';
 import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx';
@@ -51,12 +51,19 @@ const art: Record<GameId, React.ReactNode> = {
   ledge: <LedgeArt />,
 };
 
+const allGames = Object.keys(catalog) as GameId[];
+const allCategories = Object.keys(CATEGORIES) as CategoryId[];
+/** Games that belong to every one of these categories. */
+const inAll = (picked: CategoryId[]) => allGames.filter((id) => picked.every((c) => (catalog[id].categories as readonly CategoryId[]).includes(c)));
+
 export function Home({ accountName }: { accountName: string | null }) {
   const router = useRouter();
   const [name, setName] = useNickname(accountName);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [creating, setCreating] = useState<GameId | null>(null);
+  const [picked, setPicked] = useState<CategoryId[]>([]);
+  const shown = inAll(picked);
   const nameInput = useRef<HTMLInputElement>(null);
 
   async function create(game: GameId) {
@@ -105,12 +112,22 @@ export function Home({ accountName }: { accountName: string | null }) {
         </form>
       </div>
       <p className="form-error" role="alert">{error}</p>
+      <div className="filters" role="group" aria-label="Filter games by category">
+        <button className="btn small" aria-pressed={!picked.length} onClick={() => setPicked([])}>All games</button>
+        {allCategories.map((c) => {
+          const on = picked.includes(c), next = on ? picked.filter((p) => p !== c) : [...picked, c];
+          // A category that would leave nothing to show can't be added.
+          return <button key={c} className="btn small" aria-pressed={on} disabled={!inAll(next).length} onClick={() => setPicked(next)}>{CATEGORIES[c]}</button>;
+        })}
+        <span className="muted" role="status">{picked.length > 0 && `${shown.length} of ${allGames.length} games`}</span>
+      </div>
       <div className="games">
-        {(Object.keys(catalog) as GameId[]).map((id) => (
+        {shown.map((id) => (
           <section key={id} className={`game-tile tile-${id}`}>
             <div className="tile-art" aria-hidden="true">{art[id]}</div>
             <div className="tile-body">
               <h2>{catalog[id].name}</h2>
+              <ul className="tags" aria-label="Categories">{catalog[id].categories.map((c) => <li key={c}>{CATEGORIES[c]}</li>)}</ul>
               <p>{catalog[id].blurb}</p>
               <div className="tile-foot">
                 <span>{catalog[id].players}</span>

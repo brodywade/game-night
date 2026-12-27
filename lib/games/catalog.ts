@@ -1,26 +1,30 @@
+/** What people can filter by on the home screen, in the order shown. */
+export const CATEGORIES = { card: 'Card', board: 'Board', dice: 'Dice', strategy: 'Strategy', party: 'Party' } as const;
+export type CategoryId = keyof typeof CATEGORIES;
+
 /** Display details, safe to import from the browser. */
 export const catalog = {
   'last-card': {
-    name: 'Last Card', min: 2, max: 8, players: '2 to 8 players',
+    name: 'Last Card', categories: ['card', 'party'], min: 2, max: 8, players: '2 to 8 players',
     blurb: 'Match the color or number, empty your hand, and call it before someone catches you.',
   },
   chess: {
-    name: 'Chess', min: 2, max: 2, bots: true, levels: true, times: true, players: '1 or 2 players',
+    name: 'Chess', categories: ['board', 'strategy'], min: 2, max: 2, bots: true, levels: true, times: true, players: '1 or 2 players',
     blurb: 'Bullet, blitz, rapid or no time limit. Play a friend, or a bot rated 100 to 2000.',
   },
   hexstead: {
-    name: 'Hexstead', min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
+    name: 'Hexstead', categories: ['board', 'dice', 'strategy'], min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
     blurb: 'Roll for resources, trade with friends, and build roads, settlements and cities.',
   },
   river: {
-    name: 'Up and Down the River', min: 2, max: 6, bots: true, rounds: true, players: '2 to 6 players',
+    name: 'Up and Down the River', categories: ['card', 'strategy'], min: 2, max: 6, bots: true, rounds: true, players: '2 to 6 players',
     blurb: 'Bid how many tricks you’ll take, then take exactly that many. Spades and two jokers are trump.',
   },
   ledge: {
-    name: 'One More Ledge', min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
+    name: 'One More Ledge', categories: ['board', 'dice', 'party'], min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
     blurb: 'Roll four dice, climb the columns, and stop before a bad roll costs you the lot. First to finish three wins.',
   },
-} as const;
+} as const satisfies Record<string, { categories: readonly CategoryId[] } & Record<string, unknown>>;
 
 /** In Up and Down the River: the most cards a round can have before the 54 run out. */
 export const topLimit = (players: number) => Math.floor(54 / Math.max(players, 2));

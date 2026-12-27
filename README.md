@@ -32,7 +32,7 @@ npm run dev   # in a second terminal, then open http://localhost:3000
 ## Add a game
 
 1. Write the rules in `lib/games/<name>.ts` as a `GameDef`. `view` decides what each player may see.
-2. Register it in `lib/games/catalog.ts` and `lib/games/index.ts`.
+2. Register it in `lib/games/catalog.ts`, with the categories people can filter by, and in `lib/games/index.ts`.
 3. Add its board to `boards` in `components/room-screen.tsx` and its artwork in `components/home.tsx`.
 
 Rooms, invites, live updates, reconnecting, rematches and stats then work without further changes.
