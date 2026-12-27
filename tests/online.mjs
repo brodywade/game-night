@@ -120,6 +120,36 @@ async function cards(count) {
   return `last card with ${count} players, ${moves} moves`;
 }
 
+async function cardBots() {
+  const [code, [p]] = await table('last-card', ['Solo']);
+  for (let i = 0; i < 7; i++) assert.equal((await p.act(code, { type: 'add-bot' })).status, 200);
+  assert.equal((await p.act(code, { type: 'add-bot' })).status, 400, 'full room');
+  const full = await p.until((r) => r.seats.length === 8, 'seven bots');
+  assert.equal(new Set(full.seats.map((s) => s.name)).size, 8, 'every bot has its own name');
+  for (const bot of full.seats.filter((s) => s.bot).slice(2)) await p.act(code, { type: 'remove', seat: bot.id });
+  // A second tab must not make the bots move twice.
+  const tab = new Player('Tab');
+  await tab.listen(code);
+  await p.act(code, { type: 'start' });
+  await p.until((r) => r.status === 'playing', 'the start');
+  const end = Date.now() + 50_000, moved = new Set();
+  let turns = 0;
+  while (p.room.status === 'playing' && !(turns >= 4 && moved.size === 2) && Date.now() < end) {
+    await wait(40);
+    const { state: s, turn, you, status } = p.room;
+    for (const e of s.log) if (e.player !== you) moved.add(e.player);
+    if (status !== 'playing' || turn !== you) continue;
+    const res = await p.move(code, s.playable.length ? { type: 'play', cardId: s.playable[0], color: 'red', call: true } : { type: s.drawn === null ? 'draw' : 'pass' });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    if (res.data.turn !== you) turns++;
+    await p.until((r) => r.version >= res.data.version, 'its own move');
+  }
+  assert.equal(moved.size, 2, 'both bots played');
+  assert.ok(turns >= 4 || p.room.status === 'finished', `${turns} turns`);
+  done([p, tab]);
+  return `last card alone with 2 bots, ${turns} turns`;
+}
+
 async function island(count) {
   const [code, players] = await table('hexstead', Array.from({ length: count }, (_, i) => `H${i + 1}`));
   assert.equal((await players[0].act(code, { type: 'color', color: 'black' })).status, 200);
@@ -347,24 +377,24 @@ async function accounts() {
   await b.until((r) => r.status === 'finished', 'the result');
   const record = async (row) => {
     const page = await (await fetch(`${base}/account`, { headers: { Cookie: b.cookie() } })).text();
-    return page.replaceAll('<!-- -->', '').match(new RegExp(`<th[^>]*>${row}</th><td>(\\d+)</td><td>(\\d+)</td><td>(\\d+)</td>`))?.slice(1).join('-');
+    return page.replaceAll('<!-- -->', '').match(new RegExp(`(?:aria-label="${row}"[^>]*>vs bots|<th scope="row">${row})</th><td>(\\d+)</td><td>(\\d+)</td><td>(\\d+)</td>`))?.slice(1).join('-');
   };
   assert.equal(await record('Chess'), '1-0-0');
-  assert.equal(await record('vs bots'), '0-0-0');
-  // A game with a bot goes in its own row and leaves the record against people alone. Chess has the first such row.
+  assert.equal(await record('Chess vs bots'), '0-0-0');
+  // A game with a bot goes in its own row and leaves the record against people alone.
   const { data } = await b.post('/api/rooms', { game: 'chess', name: 'Friend' });
   await b.act(data.code, { type: 'add-bot', level: 100 });
   await b.act(data.code, { type: 'start' });
   assert.equal((await b.move(data.code, { type: 'resign' })).data.status, 'finished');
   assert.equal(await record('Chess'), '1-0-0');
-  assert.equal(await record('vs bots'), '0-1-0');
+  assert.equal(await record('Chess vs bots'), '0-1-0');
   done([a, b]);
   return 'account created mid-game keeps its win, and bot games count separately';
 }
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), island(2), island(4), solo(), trickTaking(), climbing(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), climbing(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

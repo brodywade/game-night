@@ -41,7 +41,7 @@ function cleanName(value: unknown): string {
 
 const seatOf = (room: Room, v: Viewer) =>
   room.seats.find((s) => v.guest && s.guest === v.guest) ?? room.seats.find((s) => v.userId && s.userId === v.userId);
-const BOT_NAMES = ['Juniper', 'Otto', 'Marlow', 'Pip', 'Wren', 'Basil'];
+const BOT_NAMES = ['Juniper', 'Otto', 'Marlow', 'Pip', 'Wren', 'Basil', 'Clover'];
 const activeSeats = (room: Room) => room.seats.filter((s) => !s.left);
 
 /** Gives everyone at the table a color of their own, keeping the ones already chosen. */

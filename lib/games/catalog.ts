@@ -5,7 +5,7 @@ export type CategoryId = keyof typeof CATEGORIES;
 /** Display details, safe to import from the browser. */
 export const catalog = {
   'last-card': {
-    name: 'Last Card', categories: ['card', 'party'], min: 2, max: 8, players: '2 to 8 players',
+    name: 'Last Card', categories: ['card', 'party'], min: 2, max: 8, bots: true, players: '2 to 8 players',
     blurb: 'Match the color or number, empty your hand, and call it before someone catches you.',
   },
   chess: {
