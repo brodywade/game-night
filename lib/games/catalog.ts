@@ -20,6 +20,10 @@ export const catalog = {
     name: 'Up and Down the River', categories: ['card', 'strategy'], min: 2, max: 6, bots: true, rounds: true, players: '2 to 6 players',
     blurb: 'Bid how many tricks you’ll take, then take exactly that many. Spades and two jokers are trump.',
   },
+  spades: {
+    name: 'Spades', categories: ['card', 'strategy'], min: 4, max: 4, bots: true, teams: true, players: '1 to 4 players',
+    blurb: 'Team up with the player across from you, bid your tricks together, and watch out for bags. Bots fill empty seats.',
+  },
   ledge: {
     name: 'One More Ledge', categories: ['board', 'dice', 'party'], min: 2, max: 4, bots: true, colors: true, players: '2 to 4 players',
     blurb: 'Roll four dice, climb the columns, and stop before a bad roll costs you the lot. First to finish three wins.',
@@ -33,6 +37,10 @@ export const catalog = {
 /** In Up and Down the River: the most cards a round can have before the 54 run out. */
 export const topLimit = (players: number) => Math.floor(54 / Math.max(players, 2));
 export const DEFAULT_TOP = 7;
+
+/** In Spades: the scores a game can be played to. */
+export const GOALS = [200, 300, 500] as const;
+export const DEFAULT_GOAL = 500;
 
 /** Piece colors players can pick from, in games that have them. */
 export const COLORS = ['red', 'blue', 'white', 'purple', 'green', 'orange', 'pink', 'gold', 'black'] as const;

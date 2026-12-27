@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { catalog, COLORS, DEFAULT_LEVEL, LEVELS, TIMES, topLimit, type TimeId } from '@/lib/games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, GOALS, LEVELS, TIMES, topLimit, type TimeId } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { ChessRating } from './chess-rating.tsx';
@@ -15,11 +15,12 @@ import { LedgeBoard, LedgeRules } from './ledge-board.tsx';
 import { ColorDie } from './quintet-art.tsx';
 import { QuintetBoard, QuintetRules } from './quintet-board.tsx';
 import { RiverBoard, RiverRules } from './river-board.tsx';
+import { SpadesBoard, SpadesRules } from './spades-board.tsx';
 import { useNickname } from './nickname.ts';
 import { useRoom, type Act } from './use-room.ts';
 
-const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, ledge: LedgeBoard, quintet: QuintetBoard };
-const rules = { hexstead: HexsteadRules, river: RiverRules, ledge: LedgeRules, quintet: QuintetRules };
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard };
+const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules };
 
 export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
   const router = useRouter();
@@ -48,7 +49,7 @@ export function RoomScreen({ code, accountName }: { code: string; accountName: s
         {status === 'connecting' && <span className="muted" role="status">Reconnecting…</span>}
         <span className="spacer" />
         {!room.you && room.status === 'playing' && <span className="muted">You’re watching</span>}
-        {room.you && leaving && <span className="muted">{room.game === 'chess' ? 'Leaving forfeits the game.' : 'Leave mid-round?'}</span>}
+        {room.you && leaving && <span className="muted">{room.game === 'chess' ? 'Leaving forfeits the game.' : room.game === 'spades' ? 'Leave? A bot will take your seat.' : 'Leave mid-round?'}</span>}
         {room.you && leaving && <button className="btn small" onClick={() => setLeaving(false)}>Stay</button>}
         {room.you && <button className={leaving ? 'btn small danger' : 'btn small'} disabled={busy} onClick={leave}>Leave</button>}
       </div>
@@ -56,7 +57,7 @@ export function RoomScreen({ code, accountName }: { code: string; accountName: s
       {away.map((s) => (
         <p key={s.id} className="away-note">{s.name} has been away for over a minute.
           <button className="btn small" disabled={busy} onClick={() => act({ type: 'remove', seat: s.id })}>
-            {room.game === 'chess' ? 'Claim the win' : 'Continue without them'}
+            {room.game === 'chess' ? 'Claim the win' : room.game === 'spades' ? 'Let a bot take over' : 'Continue without them'}
           </button>
         </p>
       ))}
@@ -127,13 +128,14 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
         {seats.map((s) => (
           <li key={s.id}>
             <i className={s.online ? 'presence on' : 'presence'} />{s.color && <i className={`swab c-${s.color}`} title={s.color} />}<b>{s.name}</b>
-            <span className="muted">{[s.id === room.you && 'you', s.id === room.host && 'host', s.bot && (s.level && !isHost ? `bot rated ${s.level}` : 'bot'), !s.online && 'away'].filter(Boolean).join(', ')}</span>
+            <span className="muted">{[s.id === room.you && 'you', s.id === room.host && 'host', room.partner && room.partner !== s.id && s.id !== room.host && 'other team', s.id === room.partner && (isHost ? 'your partner' : `${host?.name}’s partner`), s.bot && (s.level && !isHost ? `bot rated ${s.level}` : 'bot'), !s.online && 'away'].filter(Boolean).join(', ')}</span>
             {s.level && isHost && <LevelSelect label={`${s.name}’s rating`} value={s.level} disabled={busy} onChange={(next) => act({ type: 'bot-level', seat: s.id, level: next })} />}
             {s.removable && <button className="btn small" disabled={busy} onClick={() => act({ type: 'remove', seat: s.id })}>Remove</button>}
           </li>
         ))}
       </ul>
       {room.top && <TopPicker top={room.top} players={seats.length} busy={busy} onPick={isHost ? (top) => act({ type: 'top', top }) : null} />}
+      {room.goal && <SpadesSetup room={room} busy={busy} act={isHost ? act : null} />}
       {!room.you ? (
         seats.length >= max ? <p className="muted">This room is full. You can stay and watch.</p> : (
           <form className="joined" onSubmit={join}>
@@ -142,7 +144,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
           </form>
         )
       ) : missing > 0 ? (
-        <p>Use Invite to send a friend the link. You need {missing} more {missing === 1 ? 'player' : 'players'} to start{canAddBot && levels ? ', or play a bot' : ''}.</p>
+        <p>Use Invite to send a friend the link. You need {missing} more {missing === 1 ? 'player' : 'players'} to start{canAddBot && levels ? ', or play a bot' : canAddBot && min > 2 ? ', or add bots' : ''}.</p>
       ) : isHost ? !room.round && (
         <button className="btn primary" disabled={busy} onClick={() => act({ type: 'start' })}>Start game</button>
       ) : <p className="muted">Waiting for {host?.name} to start.</p>}
@@ -198,6 +200,31 @@ function TopPicker({ top, players, busy, onPick }: { top: number; players: numbe
         ) : <span>{top} cards</span>}
       </div>
       <p className="muted">{top * 2 - 1} rounds: 1 card up to {top}, then back down to 1.{onPick && ` ${Math.max(players, 2)} players can go up to ${limit}.`}</p>
+    </div>
+  );
+}
+
+/** Teams and the score to play to. Only the host can change them. */
+function SpadesSetup({ room, busy, act }: { room: RoomView; busy: boolean; act: Act | null }) {
+  const others = room.seats.filter((s) => !s.left && s.id !== room.host);
+  return (
+    <div className="top-pick">
+      {act && others.length > 1 && (
+        <div>
+          <b id="partner-label">Your partner</b>
+          <select className="level" aria-labelledby="partner-label" value={room.partner ?? ''} disabled={busy} onChange={(e) => act({ type: 'partner', seat: e.target.value })}>
+            {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>
+      )}
+      <div>
+        <b id="goal-label">Play to</b>
+        {act ? (
+          <select className="level" aria-labelledby="goal-label" value={room.goal!} disabled={busy} onChange={(e) => act({ type: 'goal', goal: Number(e.target.value) })}>
+            {GOALS.map((n) => <option key={n} value={n}>{n} points</option>)}
+          </select>
+        ) : <span>{room.goal} points</span>}
+      </div>
     </div>
   );
 }

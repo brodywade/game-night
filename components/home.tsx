@@ -49,6 +49,11 @@ const art: Record<GameId, React.ReactNode> = {
       <PlayingCard card={{ id: 3, suit: 'spades', rank: 15 }} /><PlayingCard card={{ id: 4, suit: 'spades', rank: 16 }} />
     </div>
   ),
+  spades: (
+    <div className="art-cards">
+      {[11, 12, 13, 14].map((rank) => <PlayingCard key={rank} card={{ id: rank, suit: 'spades', rank }} />)}
+    </div>
+  ),
   ledge: <LedgeArt />,
   quintet: <QuintetArt />,
 };

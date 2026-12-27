@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import type { Viewer } from './identity.ts';
-import { catalog, COLORS, DEFAULT_LEVEL, DEFAULT_TOP, isGameId, isTimeId, LEVELS, topLimit, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
+import { catalog, COLORS, DEFAULT_GOAL, DEFAULT_LEVEL, DEFAULT_TOP, GOALS, isGameId, isTimeId, LEVELS, topLimit, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
 import { games } from './games/index.ts';
 import { GameError, type Options, type Result } from './games/types.ts';
 
@@ -24,6 +24,10 @@ export type RoomView = {
   time: TimeId | null;
   /** The most cards a round goes up to next game, in games that let the host pick. */
   top: number | null;
+  /** The score the next game is played to, in games that let the host pick. */
+  goal: number | null;
+  /** Who plays with the host next game, in games with teams. The other two are partners. */
+  partner: string | null;
 };
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1
@@ -82,6 +86,21 @@ export async function getRoomInfo(code: string): Promise<{ game: GameId } | null
   return rows[0] ?? null;
 }
 
+/** The host's partner: whoever they picked, or else another person before a bot. */
+function partnerOf(room: Room): string | null {
+  if (!('teams' in catalog[room.game])) return null;
+  const others = activeSeats(room).filter((s) => s.id !== room.host);
+  return (others.find((s) => s.id === room.options.partner) ?? others.find((s) => !s.bot) ?? others[0])?.id ?? null;
+}
+
+function newBot(room: Room, level?: number): Seat {
+  const taken = new Set(activeSeats(room).map((s) => s.name.toLowerCase()));
+  const free = BOT_NAMES.filter((n) => !taken.has(n.toLowerCase()));
+  const id = randomBytes(5).toString('hex');
+  // Real guest ids are plain hashes, so nobody can ever match this one.
+  return { id, name: free[rng(free.length)], guest: `bot:${id}`, userId: null, bot: true, level };
+}
+
 type Away = Map<string, number>;
 async function loadPresence(db: Pick<PoolClient, 'query'>, code: string): Promise<Away> {
   const { rows } = await db.query(
@@ -129,6 +148,8 @@ function present(room: Room, viewer: Viewer, away: Away): RoomView {
     timeLeft: room.status === 'playing' ? game.timeLeft?.(room.state) ?? null : null,
     time: 'times' in catalog[room.game] ? room.options.time ?? 'none' : null,
     top: 'rounds' in catalog[room.game] ? Math.min(room.options.top ?? DEFAULT_TOP, topLimit(activeSeats(room).length)) : null,
+    goal: 'teams' in catalog[room.game] ? room.options.goal ?? DEFAULT_GOAL : null,
+    partner: partnerOf(room),
   };
 }
 
@@ -149,7 +170,13 @@ function dropSeat(room: Room, seat: Seat) {
   if (room.status === 'playing') {
     // Kept until the next round so the board can still show their name.
     seat.left = true;
-    room.state = games[room.game].leave(room.state, seat.id, rng);
+    const game = games[room.game];
+    if (game.replace && people(room).length) {
+      const bot = newBot(room);
+      room.seats.push(bot);
+      if (room.options.partner === seat.id) room.options.partner = bot.id;
+      room.state = game.replace(room.state, seat.id, bot.id);
+    } else room.state = game.leave(room.state, seat.id, rng);
   } else if (room.status === 'finished') seat.left = true;
   else room.seats = room.seats.filter((s) => s !== seat);
   if (room.host === seat.id) room.host = people(room)[0]?.id ?? room.host;
@@ -192,6 +219,14 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       room.seats = activeSeats(room);
       dealColors(room);
       if (room.seats.length < min) throw new GameError(`You need at least ${min} players.`);
+      const partner = partnerOf(room);
+      if (partner) {
+        // Partners sit across from each other.
+        const [a, b] = room.seats.filter((s) => s.id !== me.id && s.id !== partner);
+        room.seats = [me, a, room.seats.find((s) => s.id === partner)!, b];
+        // The same teams play again unless the host changes them.
+        room.options.partner = partner;
+      }
       room.state = games[room.game].setup(room.seats.map((s) => s.id), rng, room.state, room.options);
       room.status = 'playing';
       room.round += 1;
@@ -223,6 +258,18 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       room.options.top = action.top;
       return;
     }
+    case 'goal':
+      if (!('teams' in catalog[room.game]) || !GOALS.includes(action.goal)) throw new GameError('Pick one of the scores to play to.');
+      if (room.host !== me.id) throw new GameError('Only the host can change the score to play to.');
+      if (room.status === 'playing') throw new GameError('You can change this when the game ends.');
+      room.options.goal = action.goal;
+      return;
+    case 'partner':
+      if (!('teams' in catalog[room.game]) || action.seat === me.id || !activeSeats(room).some((s) => s.id === action.seat)) throw new GameError('Pick someone in the room.');
+      if (room.host !== me.id) throw new GameError('Only the host can pick the teams.');
+      if (room.status === 'playing') throw new GameError('You can change teams when the game ends.');
+      room.options.partner = action.seat;
+      return;
     case 'bot-level': {
       const target = activeSeats(room).find((s) => s.id === action.seat && s.level);
       if (!target || !LEVELS.includes(action.level)) throw new GameError('Pick one of the ratings.');
@@ -238,11 +285,7 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       if (activeSeats(room).length >= max) throw new GameError(`This room is full. ${gameName} takes ${max} players.`);
       const level = 'levels' in catalog[room.game] ? action.level ?? DEFAULT_LEVEL : undefined;
       if (level !== undefined && !LEVELS.includes(level)) throw new GameError('Pick one of the ratings.');
-      const taken = new Set(activeSeats(room).map((s) => s.name.toLowerCase()));
-      const free = BOT_NAMES.filter((n) => !taken.has(n.toLowerCase()));
-      const id = randomBytes(5).toString('hex');
-      // Real guest ids are plain hashes, so nobody can ever match this one.
-      room.seats.push({ id, name: free[rng(free.length)], guest: `bot:${id}`, userId: null, bot: true, level });
+      room.seats.push(newBot(room, level));
       dealColors(room);
       return;
     }

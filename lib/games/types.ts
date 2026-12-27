@@ -8,7 +8,7 @@ export type Result = { winners: string[]; reason: string };
 export type Rng = (max: number) => number;
 
 /** What the host picked in the lobby. */
-export type Options = { time?: TimeId; top?: number };
+export type Options = { time?: TimeId; top?: number; goal?: number; partner?: string };
 
 /**
  * Everything the room system needs to know about a game. State is plain JSON
@@ -19,6 +19,8 @@ export interface GameDef<S = any> {
   setup(players: string[], rng: Rng, previous: S | null, options?: Options): S;
   act(state: S, player: string, action: any, rng: Rng): S;
   leave(state: S, player: string, rng: Rng): S;
+  /** For games that need every seat filled: hands a leaving player's seat to a bot. Used instead of `leave` while other people are still playing. */
+  replace?(state: S, player: string, substitute: string): S;
   view(state: S, viewer: string | null): unknown;
   turn(state: S): string | null;
   result(state: S): Result | null;

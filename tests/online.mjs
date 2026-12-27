@@ -277,6 +277,53 @@ async function trickTaking() {
   return 'up and down the river, 2 people and 2 bots, up to 3 cards and back';
 }
 
+async function partners() {
+  const [code, [a, b]] = await table('spades', ['Ann', 'Ben']);
+  assert.equal((await a.act(code, { type: 'start' })).status, 400, 'four players or nothing');
+  await a.act(code, { type: 'add-bot' });
+  const { data: full } = await a.act(code, { type: 'add-bot' });
+  assert.equal(full.partner, b.room.you, 'people are partners unless the host says otherwise');
+  const [bot] = full.seats.filter((s) => s.bot);
+  assert.equal((await b.act(code, { type: 'partner', seat: bot.id })).status, 400, 'only the host picks teams');
+  assert.equal((await a.act(code, { type: 'partner', seat: 'nobody' })).status, 400);
+  assert.equal((await a.act(code, { type: 'partner', seat: bot.id })).data.partner, bot.id);
+  assert.equal((await a.act(code, { type: 'goal', goal: 250 })).status, 400, 'an unknown score');
+  assert.equal((await a.act(code, { type: 'goal', goal: 200 })).data.goal, 200);
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  const { order, goal } = a.room.state;
+  assert.equal((order.indexOf(a.room.you) + 2) % 4, order.indexOf(bot.id), 'partners sit across');
+  assert.equal(goal, 200);
+  assert.equal(a.room.partner, bot.id, 'teams carry over to the next game');
+  assert.ok(!('hands' in a.room.state), 'hidden cards stay on the server');
+  const play = async (people, enough) => {
+    const end = Date.now() + 70_000;
+    while (!enough(a.room) && Date.now() < end) {
+      await wait(40);
+      const p = people.find((x) => x.room.turn === x.room.you && x.room.status === 'playing');
+      if (!p) continue;
+      const { state: s } = p.room;
+      const res = await p.move(code, s.phase === 'bid' ? { type: 'bid', bid: 3 } : { type: 'play', cardId: s.playable[0] });
+      assert.equal(res.status, 200, JSON.stringify(res.data));
+      await p.until((r) => r.version >= res.data.version, 'its own move');
+    }
+    assert.ok(enough(a.room), 'the game keeps moving');
+  };
+  await play([a, b], (r) => r.state.last?.n >= 4);
+  // Ben leaves partway through, and a bot plays the rest of his cards.
+  await b.act(code, { type: 'leave' });
+  const after = await a.until((r) => r.state.sub, 'a bot taking over');
+  assert.equal(after.seats.filter((s) => !s.left).length, 4);
+  assert.equal(after.state.order.indexOf(after.state.sub.to), order.indexOf(after.state.sub.from));
+  await play([a], (r) => r.state.history.length === 1);
+  assert.equal(a.room.state.history[0].won.reduce((x, y) => x + y), 13);
+  await a.act(code, { type: 'leave' });
+  const { data: back } = await a.act(code, { type: 'join', name: 'Ann' });
+  assert.deepEqual([back.status, back.seats.length], ['lobby', 4], 'there is room to come back');
+  done([a, b]);
+  return 'spades, 2 people and 2 bots, a bot takes over when one leaves';
+}
+
 async function climbing() {
   const [code, [a, b]] = await table('ledge', ['Ann', 'Ben']);
   await a.act(code, { type: 'add-bot' });
@@ -423,7 +470,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), climbing(), scorecards(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

@@ -349,6 +349,17 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
 .lg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .lg-actions .btn { min-height: 52px; padding: 0 8px; }
 .art-ledge { height: 100%; }
 
+/* Spades. Shares its table with Up and Down the River. */
+.tile-spades .tile-art { background: radial-gradient(60% 90% at 50% 100%, #4d7dff40, transparent 70%), #0e1017; }
+.sp { --us: #6fb1ff; --them: #ffab6b; } .sp .us { --team: var(--us); } .sp .them { --team: var(--them); }
+.sp .felt { background: radial-gradient(closest-side, #25508a, #17325c); border-color: #0f2140; }
+.sp-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 820px; margin: 0 auto; }
+.sp-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--team); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sp-team h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--team); } .sp-score { font-size: 24px; line-height: 1.2; text-align: right; color: var(--text); } .sp-bags { text-align: right; } .sp-bags.high { color: var(--yellow); }
+.sp-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; font-size: 15px; color: var(--muted); } .sp-facts b { color: var(--text); }
+.sp .sheet th, .sp .sheet td { white-space: normal; } .sp .rv-seat { border-bottom: 3px solid var(--team); } .sp .bids .nil { width: 54px; font-size: 16px; }
+.sp-result li { grid-template-columns: 1fr auto; gap: 0 10px; padding: 4px 0; } .sp-result li .muted { grid-column: 1 / -1; font-size: 14px; } .sp-result .missed b { color: var(--red); }
+
 .room-quintet { max-width: 1120px; }
 .tile-quintet .tile-art { background: radial-gradient(60% 90% at 50% 100%, #a86bff40, transparent 70%), #0e1017; }
 .art-quintet { display: flex; gap: 10px; } .art-quintet .die { width: 56px; animation: none; } .art-quintet .die:nth-child(odd) { transform: rotate(-9deg) translateY(12px); } .art-quintet .die:nth-child(even) { transform: rotate(11deg) translateY(-12px); }
@@ -377,8 +388,10 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
   .lg { grid-template-columns: minmax(0, 1fr); gap: 10px; } .lg > .mountain { min-height: 0; max-height: none; border-radius: 12px; }
   .lg-side { gap: 10px; } .lg-players { order: 1; grid-template-columns: 1fr 1fr; } .lg-players .seat { flex-wrap: wrap; gap: 4px 8px; } .lg-players .seat-name { flex-basis: 100%; }
   .lg-play { padding: 12px; gap: 10px; } .lg-status { min-height: 50px; } .lg-dice { grid-template-columns: repeat(4, 46px); }
-  :is(.room-river, .room-ledge, .room-quintet) .room-bar { flex-wrap: nowrap; } :is(.room-river, .room-ledge, .room-quintet) .room-bar h1 { flex: 1 1 0; min-width: 0; font-size: 16px; } :is(.room-river, .room-ledge, .room-quintet) .room-bar .spacer { display: none; }
+  :is(.room-river, .room-spades, .room-ledge, .room-quintet) .room-bar { flex-wrap: nowrap; } :is(.room-river, .room-spades, .room-ledge, .room-quintet) .room-bar h1 { flex: 1 1 0; min-width: 0; font-size: 16px; } :is(.room-river, .room-spades, .room-ledge, .room-quintet) .room-bar .spacer { display: none; }
   .rv-play { width: 48px; }
+  .sp-team { padding: 6px 10px; font-size: 13px; } .sp-team h2 { font-size: 14px; } .sp-score { font-size: 20px; } .sp { --card-w: 62px; } .sp .rv-hand .hand-card { min-width: 22px; }
+  .sp .bids { width: 160px; gap: 4px; } .sp .bids .btn, .sp .bids .nil { width: 37px; min-height: 40px; font-size: 16px; }
   .bids { gap: 6px; } .bids .btn { width: 42px; min-height: 42px; } .bids.for-2, .bids.for-3 { gap: 5px; } .bids.for-2 .btn, .bids.for-3 .btn { width: 40px; min-height: 40px; }
   .home-bar { grid-template-columns: 1fr; gap: 14px; margin-top: 24px; }
   .tile-art { height: 170px; }
