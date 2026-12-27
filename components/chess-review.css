@@ -1,0 +1,28 @@
+.mark-brilliant { --mark: #35d6c4; } .mark-great { --mark: #7aa7ff; } .mark-tricky { --mark: #c9a6ff; } .mark-best { --mark: #5fd35f; }
+.mark-excellent { --mark: #8fd67a; } .mark-good { --mark: #b3cf9a; } .mark-book { --mark: #d0a77c; } .mark-inaccuracy { --mark: #ffd34d; }
+.mark-mistake { --mark: #ff9f45; } .mark-miss { --mark: #ff8fa3; } .mark-blunder { --mark: #ff5c5c; }
+.move-mark { width: 26px; height: 26px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--mark); color: var(--ink); font: 800 14px/1 system-ui, sans-serif; font-style: normal; }
+.move-mark.small { width: 18px; height: 18px; font-size: 10px; }
+.square > .move-mark { position: absolute; top: 3%; right: 3%; width: 38%; height: 38%; font-size: clamp(10px, 2vw, 14px); box-shadow: 0 1px 5px #0009; z-index: 2; }
+.best-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .best-arrow polygon { fill: #3ddc97; opacity: .82; }
+
+.chess-review .chess-panel { width: 310px; padding-top: 0; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .steps .btn { padding: 0; font-size: 24px; line-height: 1; }
+.verdict { min-height: 148px; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+.verdict h3 { display: flex; align-items: center; gap: 8px; font-size: 18px; } .verdict h3 b { margin-left: auto; color: var(--mark); }
+.verdict p { font-size: 15px; }
+.labelling { display: grid; gap: 6px; font-size: 14px; } .labelling progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.chess-review .moves { max-height: 220px; }
+.chess-review .moves li { padding: 1px 0; }
+.chess-review .moves button { min-height: 32px; padding: 0 8px; border-radius: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.chess-review .moves button:hover { background: var(--raised); } .chess-review .moves [aria-current] { background: var(--line); }
+.chess-review .moves li > span { align-self: center; }
+.tally { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tally th, .tally td { padding: 4px 6px; border-top: 1px solid var(--line); text-align: right; font-weight: 600; } .tally thead th { border: 0; color: var(--muted); max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.tally th:first-child { text-align: left; } .tally tbody th { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 760px) {
+  .chess-review .chess-panel { width: 100%; }
+  .chess-review .moves li { align-items: center; }
+  .chess-review .moves button { min-height: 40px; }
+}

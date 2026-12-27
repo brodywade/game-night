@@ -1,39 +1,21 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ChessView } from '@/lib/games/chess.ts';
 import type { RoomView } from '@/lib/rooms.ts';
+import { Plate, Squares } from './chess-parts.tsx';
 import { Piece, pieceName } from './chess-pieces.tsx';
 import type { Act } from './use-room.ts';
 
-function readFen(fen: string): Record<string, string> {
-  const pieces: Record<string, string> = {};
-  fen.split(' ')[0].split('/').forEach((row, r) => {
-    let file = 0;
-    for (const ch of row) {
-      if (/\d/.test(ch)) file += Number(ch);
-      else pieces['abcdefgh'[file++] + (8 - r)] = (ch === ch.toLowerCase() ? 'b' : 'w') + ch.toLowerCase();
-    }
-  });
-  return pieces;
+// Only needed once a game ends.
+const ChessReview = lazy(() => import('./chess-review.tsx'));
+
+/** The game while it is played, then a walkthrough of it. */
+export function ChessBoard(props: { room: RoomView; act: Act; busy: boolean }) {
+  const live = <LiveBoard {...props} />;
+  return props.room.status === 'finished' ? <Suspense fallback={live}><ChessReview room={props.room} /></Suspense> : live;
 }
 
-/** Counts down by itself between updates. `ms` was right when it arrived. */
-function Clock({ ms, running }: { ms: number; running: boolean }) {
-  const arrived = useMemo(() => performance.now(), [ms, running]);
-  const [now, setNow] = useState(arrived);
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNow(performance.now()), 100);
-    return () => clearInterval(timer);
-  }, [running]);
-  const left = Math.max(0, running ? ms - Math.max(0, now - arrived) : ms), low = left < 20_000;
-  // Whole seconds round up, so 0:00 only ever means the time is gone.
-  const seconds = low ? Math.floor(left / 100) / 10 : Math.ceil(left / 1000);
-  const text = `${Math.floor(seconds / 60)}:${low ? (seconds % 60).toFixed(1).padStart(4, '0') : String(seconds % 60).padStart(2, '0')}`;
-  return <time className={`clock${running ? ' running' : ''}${low ? ' low' : ''}`} role="timer" aria-label={`${text} left`}>{text}</time>;
-}
-
-export function ChessBoard({ room, act, busy }: { room: RoomView; act: Act; busy: boolean }) {
+function LiveBoard({ room, act, busy }: { room: RoomView; act: Act; busy: boolean }) {
   const s = room.state as ChessView;
   const me = room.you;
   const [from, setFrom] = useState<string | null>(null);
@@ -49,10 +31,7 @@ export function ChessBoard({ room, act, busy }: { room: RoomView; act: Act; busy
     moveList.current?.scrollTo({ top: 1e6, left: 1e6 });
   }, [s.fen]);
 
-  const pieces = readFen(s.fen);
   const whiteToMove = s.fen.split(' ')[1] === 'w';
-  const ranks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
-  const files = flipped ? 'hgfedcba' : 'abcdefgh';
   const targets = new Map(s.legal.filter((m) => m.from === from).map((m) => [m.to, m]));
   const movable = new Set(s.legal.map((m) => m.from));
   const move = (m: Record<string, unknown>) => act({ type: 'move', move: m });
@@ -66,44 +45,13 @@ export function ChessBoard({ room, act, busy }: { room: RoomView; act: Act; busy
     } else setFrom(movable.has(square) && square !== from ? square : null);
   }
 
-  const plate = (id: string, color: 'White' | 'Black') => {
-    const seat = room.seats.find((p) => p.id === id);
-    return (
-      <div className={room.turn === id ? 'plate active' : 'plate'}>
-        <i className={`dot ${color.toLowerCase()}`} />
-        <strong>{seat?.name ?? 'Player'}{id === me && ' (you)'}</strong>
-        {seat?.level && <span className="rating">{seat.level}</span>}
-        <span>{color}{seat && !seat.online && ', away'}</span>
-        {room.turn === id && <em>{s.check ? 'In check' : seat?.bot ? 'Thinking' : 'To move'}</em>}
-        {s.clock && <Clock ms={s.clock[color === 'White' ? 'white' : 'black']} running={s.clock.running && room.turn === id} />}
-      </div>
-    );
-  };
-  const topIsWhite = flipped;
-
   return (
     <div className="chess">
       <div className="board-side">
-        {topIsWhite ? plate(s.white, 'White') : plate(s.black, 'Black')}
+        <Plate room={room} color={flipped ? 'White' : 'Black'} />
         <div className="board-wrap">
-          <div className="board" role="group" aria-label="Chess board">
-            {ranks.flatMap((rank, r) => [...files].map((file, f) => {
-              const square = file + rank;
-              const piece = pieces[square];
-              const label = `${square}${piece ? `, ${piece[0] === 'w' ? 'white' : 'black'} ${pieceName[piece[1]]}` : ''}${targets.has(square) ? ', can move here' : ''}`;
-              const cls = ['square', (r + f) % 2 ? 'sq-dark' : 'sq-light',
-                square === from && 'selected', targets.has(square) && (piece ? 'capture' : 'target'),
-                (s.last?.from === square || s.last?.to === square) && 'last',
-                s.check && piece === (whiteToMove ? 'wk' : 'bk') && 'in-check', movable.has(square) && 'movable'];
-              return (
-                <button key={square} className={cls.filter(Boolean).join(' ')} aria-label={label} disabled={busy} onClick={() => tap(square)}>
-                  {piece && <Piece code={piece} />}
-                  {f === 0 && <span className="rank">{rank}</span>}
-                  {r === 7 && <span className="file">{file}</span>}
-                </button>
-              );
-            }))}
-          </div>
+          <Squares fen={s.fen} flipped={flipped} check={s.check} last={s.last} onTap={tap} busy={busy}
+            from={from} targets={new Set(targets.keys())} movable={movable} />
           {promoting && (
             <div className="picker" role="dialog" aria-label="Promote pawn">
               <p>Promote to</p>
@@ -118,7 +66,7 @@ export function ChessBoard({ room, act, busy }: { room: RoomView; act: Act; busy
             </div>
           )}
         </div>
-        {topIsWhite ? plate(s.black, 'Black') : plate(s.white, 'White')}
+        <Plate room={room} color={flipped ? 'Black' : 'White'} />
       </div>
 
       <aside className="chess-panel">

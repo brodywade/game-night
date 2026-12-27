@@ -16,6 +16,9 @@ const fromOf = (m: number) => m & 127, toOf = (m: number) => (m >> 7) & 127, pro
 
 const squareName = (sq: number) => 'abcdefgh'[sq & 7] + ((sq >> 4) + 1);
 const squareAt = (name: string) => (Number(name[1]) - 1) * 16 + 'abcdefgh'.indexOf(name[0]);
+/** Finds a legal move by its squares. */
+export const identify = (moves: number[], from: string, to: string, promotion?: string) =>
+  moves.find((m) => fromOf(m) === squareAt(from) && toOf(m) === squareAt(to) && (promotionOf(m) ? LETTERS[promotionOf(m)] : undefined) === promotion)!;
 export const describe = (m: number) => ({
   from: squareName(fromOf(m)), to: squareName(toOf(m)), ...(promotionOf(m) && { promotion: LETTERS[promotionOf(m)] }),
 });
@@ -225,6 +228,29 @@ export class Position {
     return this.moves().filter((m) => this.make(m) && (this.unmake(), true));
   }
 
+  /** What the side to move wins by capturing on a square, if both sides keep recapturing with their cheapest piece. */
+  exchange(sq: number, recaptures?: number[]): number {
+    const taken = WORTH[Math.abs(this.board[sq])];
+    let first = 0;
+    for (const m of recaptures ?? this.moves(true)) {
+      if (toOf(m) !== sq || (first && WORTH[Math.abs(this.board[fromOf(m)])] >= WORTH[Math.abs(this.board[fromOf(first)])])) continue;
+      if (this.make(m)) { this.unmake(); first = m; }
+    }
+    if (!first) return 0;
+    this.make(first);
+    const gain = taken - this.exchange(sq);
+    this.unmake();
+    return Math.max(0, gain);
+  }
+  /** The most the side to move can win by capturing a piece better than a pawn. */
+  hanging(): number {
+    const captures = this.moves(true), squares = new Set(captures.map(toOf));
+    let most = 0;
+    for (const sq of squares) if (Math.abs(this.board[sq]) > P) most = Math.max(most, this.exchange(sq, captures));
+    return most;
+  }
+  worthOf(m: number) { return WORTH[Math.abs(this.board[toOf(m)])]; }
+
   /** Pieces other than pawns, which decide whether passing is a safe test. */
   hasPieces(side: number) {
     for (let i = 0; i < 64; i++) {
@@ -311,6 +337,8 @@ export type Limits = {
   nodes: number;
   /** Moves this much worse than the best still get an exact score. */
   margin: number;
+  /** Looks only at these first moves, to compare particular ones. */
+  only?: number[];
 };
 export type Scored = { move: number; score: number };
 
@@ -334,7 +362,7 @@ export class Search {
   /** Scores every legal move, best first. It pauses between moves so a server can do other work. */
   *run(): Generator<void, Scored[]> {
     const p = this.position, { depth: deepest, margin } = this.limits;
-    let moves: Scored[] = p.legal().map((move) => ({ move, score: 0 }));
+    let moves: Scored[] = (this.limits.only ?? p.legal()).map((move) => ({ move, score: 0 }));
     const start = this.path.length, root = p.copy();
     this.path.push(p.lo, p.hi);
     // The shallowest look always finishes, so there is an answer however few nodes are allowed.
@@ -358,7 +386,7 @@ export class Search {
         break;
       }
       moves = scores.sort((a, b) => b.score - a.score);
-      if (moves.length < 2 || Math.abs(top) > MATE - 200) break;
+      if ((moves.length < 2 && !this.limits.only) || Math.abs(top) > MATE - 200) break;
     }
     this.path.length = start;
     return moves;

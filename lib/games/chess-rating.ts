@@ -2,7 +2,7 @@ import { Chess } from 'chess.js';
 import { MATE, Position, Search } from './chess-engine.ts';
 
 /** Chance of winning, 0 to 1, that a score in hundredths of a pawn stands for. */
-const chance = (score: number) => 1 / (1 + 10 ** (-score / 400));
+export const chance = (score: number) => 1 / (1 + 10 ** (-score / 400));
 
 /** One move, judged: the winning chance before it, and how much of that it gave away. */
 export type Judged = { ply: number; before: number; loss: number; choices: number };
