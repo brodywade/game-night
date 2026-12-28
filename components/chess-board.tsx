@@ -31,6 +31,7 @@ function LiveBoard({ room, act, busy }: { room: RoomView; act: Act; busy: boolea
     moveList.current?.scrollTo({ top: 1e6, left: 1e6 });
   }, [s.fen]);
 
+  const vsBot = room.seats.some((p) => p.bot && (p.id === s.white || p.id === s.black));
   const whiteToMove = s.fen.split(' ')[1] === 'w';
   const targets = new Map(s.legal.filter((m) => m.from === from).map((m) => [m.to, m]));
   const movable = new Set(s.legal.map((m) => m.from));
@@ -89,7 +90,8 @@ function LiveBoard({ room, act, busy }: { room: RoomView; act: Act; busy: boolea
                 <button className="btn danger" disabled={busy} onClick={() => { setResigning(false); void move({ type: 'resign' }); }}>Resign</button>
                 <button className="btn" onClick={() => setResigning(false)}>Keep playing</button></>
             ) : (
-              <><button className="btn" disabled={busy || !!s.drawOffer} onClick={() => move({ type: 'offer_draw' })}>{s.drawOffer ? 'Draw offered' : 'Offer draw'}</button>
+              <>{vsBot && <button className="btn" disabled={busy || s.moves.length < (flipped ? 2 : 1)} onClick={() => act({ type: 'undo' })}>Undo</button>}
+                <button className="btn" disabled={busy || !!s.drawOffer} onClick={() => move({ type: 'offer_draw' })}>{s.drawOffer ? 'Draw offered' : 'Offer draw'}</button>
                 <button className="btn" onClick={() => setResigning(true)}>Resign</button></>
             )}
           </div>

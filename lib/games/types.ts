@@ -19,6 +19,8 @@ export interface GameDef<S = any> {
   setup(players: string[], rng: Rng, previous: S | null, options?: Options): S;
   act(state: S, player: string, action: any, rng: Rng): S;
   leave(state: S, player: string, rng: Rng): S;
+  /** Takes back the player's last move and anything after it. Only offered when everyone else is a bot. */
+  undo?(state: S, player: string): S;
   /** For games that need every seat filled: hands a leaving player's seat to a bot. Used instead of `leave` while other people are still playing. */
   replace?(state: S, player: string, substitute: string): S;
   view(state: S, viewer: string | null): unknown;

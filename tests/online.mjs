@@ -69,6 +69,7 @@ async function chess() {
   await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
   const white = a.room.state.white === a.room.you ? a : b, black = white === a ? b : a;
   assert.equal((await black.move(code, { type: 'move', from: 'e7', to: 'e5' })).status, 400);
+  assert.equal((await black.act(code, { type: 'undo' })).data.error, 'You can only undo moves against bots.');
   assert.equal((await watcher.move(code, { type: 'move', from: 'e2', to: 'e4' })).status, 400);
   // The same move sent twice at once must only count once.
   const twice = await Promise.all([1, 2].map(() => white.move(code, { type: 'move', from: 'f2', to: 'f3' })));
@@ -470,6 +471,12 @@ async function chessBots() {
   await shuffle(p, code, (r) => r.state.moves.length >= 9);
   const { clock, moves, fen } = p.room.state;
   assert.ok(fen && moves.length >= 9 && clock.running && clock.white > 170_000 && clock.black > 170_000, JSON.stringify(clock));
+  // It is our turn, so undo takes back the bot's move and ours, and the bot stays put.
+  await p.until((r) => r.turn === r.you, 'our turn');
+  const before = p.room.state.moves;
+  assert.equal((await p.act(code, { type: 'undo' })).status, 200);
+  await wait(1500);
+  assert.deepEqual(p.room.state.moves, before.slice(0, -2), 'undo');
   const { version } = p.room;
   await p.move(code, { type: 'offer_draw' });
   await p.until((r) => r.version > version + 1 && !r.state.drawOffer, 'an answer to the draw offer');

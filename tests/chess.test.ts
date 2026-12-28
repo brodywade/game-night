@@ -71,3 +71,29 @@ test('running out of time loses, even if you then try to move', (t) => {
     assert.equal(end.moves.length, 2);
   }
 });
+test('undo goes back to your last turn', () => {
+  assert.deepEqual(chess.undo!(run('e2e4 e7e5 g1f3 b8c6'), 'w').moves, ['e4', 'e5']);
+  // While the other side is still thinking, only your own move comes off.
+  assert.deepEqual(chess.undo!(run('e2e4 e7e5 g1f3'), 'w').moves, ['e4', 'e5']);
+  assert.deepEqual(chess.undo!(run('e2e4 e7e5 g1f3'), 'b').moves, ['e4']);
+  assert.throws(() => chess.undo!(fresh(), 'w'), /no move to undo/);
+  assert.throws(() => chess.undo!(run('e2e4'), 'b'), /no move to undo/);
+  assert.throws(() => chess.undo!(run('f2f3 e7e5 g2g4 d8h4'), 'w'), /over/);
+});
+test('undo gives back the time the move took', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  let s = run('e2e4 e7e5', chess.setup(['w', 'b'], () => 0, null, { time: '1+1' }));
+  t.mock.timers.tick(5000);
+  s = run('g1f3', s);
+  t.mock.timers.tick(3000);
+  s = run('b8c6', s);
+  t.mock.timers.tick(4000);
+  s = chess.undo!(s, 'w');
+  assert.deepEqual([s.clock!.white, s.clock!.black, chess.timeLeft!(s)], [60_000, 60_000, 60_000]);
+  t.mock.timers.tick(2000);
+  assert.equal(run('f1c4', s).clock!.white, 59_000);
+  // Before both have moved, the clock waits again.
+  assert.equal(chess.timeLeft!(chess.undo!(s, 'w')), null);
+  t.mock.timers.tick(60_000);
+  assert.equal(chess.result(chess.undo!(s, 'w'))?.reason, 'wins on time');
+});

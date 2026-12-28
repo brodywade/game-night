@@ -309,6 +309,14 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       if (room.status !== 'playing') throw new GameError('The round has not started.');
       room.state = games[room.game].act(room.state, me.id, action.move, rng);
       return;
+    case 'undo': {
+      const { undo } = games[room.game];
+      if (!undo) throw new GameError(`${gameName} has no undo.`);
+      if (room.status !== 'playing') throw new GameError('The round is not being played.');
+      if (people(room).length > 1) throw new GameError('You can only undo moves against bots.');
+      room.state = undo(room.state, me.id);
+      return;
+    }
     default:
       throw new GameError('Unknown action.');
   }

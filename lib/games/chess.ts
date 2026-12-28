@@ -11,6 +11,8 @@ export type State = {
   end: { winner: string | null; reason: string } | null;
   /** Milliseconds each side has left as of `since`, and what a move adds. It starts once both have moved. */
   clock?: { white: number; black: number; add: number; since: number | null } | null;
+  /** What both clocks showed before each move, so undoing one gives the time back. */
+  times?: { white: number; black: number }[];
 };
 
 export type ChessView = {
@@ -91,6 +93,7 @@ export const chess: GameDef<State> = {
           throw new GameError('That move is not legal.');
         }
         if (s.clock) {
+          (s.times ??= [])[s.moves.length - 1] = { white: s.clock.white, black: s.clock.black };
           if (left !== null) s.clock[player === s.white ? 'white' : 'black'] = left + s.clock.add;
           s.clock.since = s.moves.length >= 2 ? Date.now() : null;
         }
@@ -107,6 +110,24 @@ export const chess: GameDef<State> = {
       default:
         throw new GameError('Unknown move.');
     }
+  },
+
+  undo(prev, player) {
+    const s = structuredClone(prev);
+    if (s.end) throw new GameError('This game is over.');
+    if (player !== s.white && player !== s.black) throw new GameError('You are not in this game.');
+    if ((timeLeft(s) ?? 1) <= 0) return expire(s);
+    // Back to this player's last turn: one move while the opponent is thinking, otherwise two.
+    const keep = s.moves.length - (toMove(s) === player ? 2 : 1);
+    if (keep < 0) throw new GameError('You have no move to undo.');
+    // The moves are gone for good, so the rating and review after the game never see them.
+    s.moves.length = keep;
+    s.drawOffer = null;
+    if (s.clock) {
+      Object.assign(s.clock, s.times?.[keep], { since: keep >= 2 ? Date.now() : null });
+      s.times?.splice(keep);
+    }
+    return s;
   },
 
   leave(prev, player) {
