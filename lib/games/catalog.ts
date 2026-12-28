@@ -40,6 +40,10 @@ export const catalog = {
     name: 'Regroup', categories: ['board', 'strategy'], min: 2, max: 4, bots: true, turnTimes: true, players: '2 to 4 players',
     blurb: 'Build runs and groups of numbered tiles, then pull the whole table apart to make yours fit. First to empty their rack wins.',
   },
+  dibs: {
+    name: 'Dibs', categories: ['card', 'party'], min: 3, max: 6, bots: true, players: '3 to 6 players',
+    blurb: 'Open storage units, fight what lives in them, and grab the loot. Team up when it helps, and sabotage whoever’s winning.',
+  },
 } as const satisfies Record<string, { categories: readonly CategoryId[] } & Record<string, unknown>>;
 
 /** In Up and Down the River: the most cards a round can have before the 54 run out. */

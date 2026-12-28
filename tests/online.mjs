@@ -525,9 +525,38 @@ async function accounts() {
   return 'account created mid-game keeps its win, and bot games count separately';
 }
 
+async function scavengers() {
+  const [code, [a, b]] = await table('dibs', ['Ann', 'Ben']);
+  assert.equal((await a.act(code, { type: 'start' })).status, 400, 'two is not enough');
+  await a.act(code, { type: 'add-bot' });
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  const end = Date.now() + 45_000;
+  while (a.room.status === 'playing' && a.room.state.turnNo < 6 && Date.now() < end) {
+    await wait(40);
+    for (const p of [a, b]) {
+      const { state: s, you, turn, status } = p.room, f = s.fight;
+      if (status !== 'playing') break;
+      assert.equal(s.hand.length, s.people[you].count);
+      assert.ok(Object.values(s.people).every((x) => x.hand === undefined), 'hands stay secret');
+      let move = null;
+      if (s.phase === 'setup') { if (!s.ready.includes(you)) move = { type: 'ready' }; } else if (f?.offer?.to === you) move = { type: 'answer', yes: false };
+      else if (f?.closing && s.order[s.turn] !== you && !f.passed.includes(you)) move = { type: 'pass' };
+      else if (turn === you && !f?.closing) move = { open: { type: 'open' }, choose: { type: 'rummage' }, run: { type: 'run' }, fight: { type: f && f.hero > f.foe ? 'go' : 'run' }, end: { type: 'done', spare: s.hand.slice(s.people[you].quirk === null ? 5 : 7) } }[s.phase];
+      if (!move) continue;
+      const res = await p.move(code, move);
+      // The other player or the bot may have moved first, which is fine.
+      if (res.status === 200) await Promise.all([a, b].map((x) => x.until((r) => r.version >= res.data.version, 'the move')));
+    }
+  }
+  assert.ok(a.room.state.turnNo >= 6 || a.room.status === 'finished', 'people and the bot take turns');
+  done([a, b]);
+  return 'dibs, 2 people and a bot, hands kept secret';
+}
+
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), timelines(), tiles(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), timelines(), tiles(), scavengers(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { CATEGORIES, catalog, type CategoryId, type GameId } from '@/lib/games/catalog.ts';
 import { CardFace } from './card-face.tsx';
 import { Piece } from './chess-pieces.tsx';
+import { DibsArt } from './dibs-art.tsx';
 import { CityHall, House, Land, NumberToken, TileClip } from './hexstead-art.tsx';
 import { LedgeArt } from './ledge-art.tsx';
 import { PlayingCard } from './playing-card.tsx';
@@ -11,6 +12,7 @@ import { QuintetArt } from './quintet-art.tsx';
 import { TileFace } from './regroup-board.tsx';
 import { WaybackArt } from './wayback-board.tsx';
 import { useNickname } from './nickname.ts';
+import './dibs.css';
 
 /** The middle three rows of a real board: the numbers follow the game's spiral, with the badlands out of view. */
 const land = [['rock', 9], ['wood', 5], ['wheat', 4], ['wool', 3], ['brick', 12], ['wheat', 6], ['wool', 11], ['rock', 9], ['wood', 11], ['wool', 3], ['brick', 10], ['wood', 2]] as const;
@@ -59,6 +61,7 @@ const art: Record<GameId, React.ReactNode> = {
   ledge: <LedgeArt />,
   quintet: <QuintetArt />,
   wayback: <WaybackArt />,
+  dibs: <DibsArt />,
   regroup: (
     <div className="art-regroup">
       {[[6, 19, 32, 45], [21, 22, 104, 24, 25]].map((set) => <div key={set[0]}>{set.map((id) => <TileFace key={id} id={id} />)}</div>)}

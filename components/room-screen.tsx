@@ -6,6 +6,7 @@ import { catalog, COLORS, DEFAULT_LEVEL, GOALS, LEVELS, TIMES, topLimit, TURN_TI
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { ChessRating } from './chess-rating.tsx';
+import { DibsBoard, DibsRules } from './dibs-board.tsx';
 import { HexsteadBoard, HexsteadRules } from './hexstead-board.tsx';
 import { gameLength, HexsteadStats } from './hexstead-stats.tsx';
 import { House } from './hexstead-art.tsx';
@@ -21,8 +22,8 @@ import { WaybackBoard, WaybackRules } from './wayback-board.tsx';
 import { useNickname } from './nickname.ts';
 import { useRoom, type Act } from './use-room.ts';
 
-const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard, wayback: WaybackBoard, regroup: RegroupBoard };
-const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules, wayback: WaybackRules, regroup: RegroupRules };
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard, wayback: WaybackBoard, regroup: RegroupBoard, dibs: DibsBoard };
+const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules, wayback: WaybackRules, regroup: RegroupRules, dibs: DibsRules };
 
 export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
   const router = useRouter();
