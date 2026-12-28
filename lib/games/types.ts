@@ -8,7 +8,7 @@ export type Result = { winners: string[]; reason: string };
 export type Rng = (max: number) => number;
 
 /** What the host picked in the lobby. */
-export type Options = { time?: TimeId; top?: number; goal?: number; partner?: string };
+export type Options = { time?: TimeId; top?: number; goal?: number; partner?: string; turnTime?: number };
 
 /**
  * Everything the room system needs to know about a game. State is plain JSON

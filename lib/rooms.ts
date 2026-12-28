@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import type { Viewer } from './identity.ts';
-import { catalog, COLORS, DEFAULT_GOAL, DEFAULT_LEVEL, DEFAULT_TOP, GOALS, isGameId, isTimeId, LEVELS, topLimit, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
+import { catalog, COLORS, DEFAULT_GOAL, DEFAULT_LEVEL, DEFAULT_TOP, DEFAULT_TURN_TIME, GOALS, isGameId, isTimeId, LEVELS, topLimit, TURN_TIMES, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
 import { games } from './games/index.ts';
 import { GameError, type Options, type Result } from './games/types.ts';
 
@@ -28,6 +28,8 @@ export type RoomView = {
   goal: number | null;
   /** Who plays with the host next game, in games with teams. The other two are partners. */
   partner: string | null;
+  /** Seconds each turn may take next game, or 0 for no limit, in games that let the host pick. */
+  turnTime: number | null;
 };
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0 or 1
@@ -150,6 +152,7 @@ function present(room: Room, viewer: Viewer, away: Away): RoomView {
     top: 'rounds' in catalog[room.game] ? Math.min(room.options.top ?? DEFAULT_TOP, topLimit(activeSeats(room).length)) : null,
     goal: 'teams' in catalog[room.game] ? room.options.goal ?? DEFAULT_GOAL : null,
     partner: partnerOf(room),
+    turnTime: 'turnTimes' in catalog[room.game] ? room.options.turnTime ?? DEFAULT_TURN_TIME : null,
   };
 }
 
@@ -263,6 +266,12 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       if (room.host !== me.id) throw new GameError('Only the host can change the score to play to.');
       if (room.status === 'playing') throw new GameError('You can change this when the game ends.');
       room.options.goal = action.goal;
+      return;
+    case 'turn-time':
+      if (!('turnTimes' in catalog[room.game]) || !TURN_TIMES.includes(action.seconds)) throw new GameError('Pick one of the turn lengths.');
+      if (room.host !== me.id) throw new GameError('Only the host can change the turn length.');
+      if (room.status === 'playing') throw new GameError('You can change the turn length when the game ends.');
+      room.options.turnTime = action.seconds;
       return;
     case 'partner':
       if (!('teams' in catalog[room.game]) || action.seat === me.id || !activeSeats(room).some((s) => s.id === action.seat)) throw new GameError('Pick someone in the room.');

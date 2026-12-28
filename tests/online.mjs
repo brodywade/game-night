@@ -382,6 +382,39 @@ async function scorecards() {
   return 'quintet, 2 people and a bot, a full game';
 }
 
+async function tiles() {
+  const [code, [a, b]] = await table('regroup', ['Ann', 'Ben']);
+  await a.act(code, { type: 'add-bot' });
+  assert.equal((await b.act(code, { type: 'turn-time', seconds: 0 })).status, 400, 'only the host sets the time');
+  assert.equal((await a.act(code, { type: 'turn-time', seconds: 7 })).status, 400);
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  const bot = a.room.seats.find((s) => s.bot).id, watcher = new Player('Watcher');
+  await watcher.listen(code);
+  await watcher.until((r) => r.state, 'the table');
+  assert.equal(watcher.room.state.rack.length, 0);
+  assert.equal(a.room.state.racks, null, 'racks stay on the server');
+  assert.ok(!a.room.state.rack.some((id) => b.room.state.rack.includes(id)));
+  assert.ok(a.room.timeLeft > 0 && a.room.timeLeft <= 60_000);
+  const end = Date.now() + 60_000;
+  let turns = 0, botTurns = 0, seen = 0;
+  while (turns < 8 && Date.now() < end) {
+    await wait(40);
+    const s = a.room.state;
+    for (const e of s.log) if (e.n > seen) { seen = e.n; if (e.player === bot && e.type !== 'first') botTurns++; }
+    const p = [a, b].find((x) => x.room.turn === x.room.you);
+    if (!p || p.room.version < a.room.version) continue;
+    if (!turns) assert.equal((await p.move(code, { type: 'play', table: [p.room.state.rack.slice(0, 2)] })).status, 400, 'not a set');
+    const res = await p.move(code, { type: 'draw' });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    turns++;
+    await Promise.all([a, b].map((x) => x.until((r) => r.version >= res.data.version, 'the draw')));
+  }
+  assert.ok(turns >= 8 && botTurns >= 3, `${turns} turns, ${botTurns} by the bot`);
+  done([a, b, watcher]);
+  return `regroup, 2 people and a bot, ${turns + botTurns} turns`;
+}
+
 /** Plays the first allowed move until `enough`. */
 async function shuffle(p, code, enough) {
   while (!enough(p.room)) {
@@ -470,7 +503,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), tiles(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

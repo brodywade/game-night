@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { catalog, COLORS, DEFAULT_LEVEL, GOALS, LEVELS, TIMES, topLimit, type TimeId } from '@/lib/games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, GOALS, LEVELS, TIMES, topLimit, TURN_TIMES, type TimeId } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { ChessRating } from './chess-rating.tsx';
@@ -14,13 +14,14 @@ import { Climber } from './ledge-art.tsx';
 import { LedgeBoard, LedgeRules } from './ledge-board.tsx';
 import { ColorDie } from './quintet-art.tsx';
 import { QuintetBoard, QuintetRules } from './quintet-board.tsx';
+import { RegroupBoard, RegroupRules } from './regroup-board.tsx';
 import { RiverBoard, RiverRules } from './river-board.tsx';
 import { SpadesBoard, SpadesRules } from './spades-board.tsx';
 import { useNickname } from './nickname.ts';
 import { useRoom, type Act } from './use-room.ts';
 
-const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard };
-const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules };
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard, regroup: RegroupBoard };
+const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules, regroup: RegroupRules };
 
 export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
   const router = useRouter();
@@ -135,6 +136,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
         ))}
       </ul>
       {room.top && <TopPicker top={room.top} players={seats.length} busy={busy} onPick={isHost ? (top) => act({ type: 'top', top }) : null} />}
+      {room.turnTime !== null && <TurnTimePicker seconds={room.turnTime} busy={busy} onPick={isHost ? (seconds) => act({ type: 'turn-time', seconds }) : null} />}
       {room.goal && <SpadesSetup room={room} busy={busy} act={isHost ? act : null} />}
       {!room.you ? (
         seats.length >= max ? <p className="muted">This room is full. You can stay and watch.</p> : (
@@ -200,6 +202,23 @@ function TopPicker({ top, players, busy, onPick }: { top: number; players: numbe
         ) : <span>{top} cards</span>}
       </div>
       <p className="muted">{top * 2 - 1} rounds: 1 card up to {top}, then back down to 1.{onPick && ` ${Math.max(players, 2)} players can go up to ${limit}.`}</p>
+    </div>
+  );
+}
+
+const turnLength = (seconds: number) => (!seconds ? 'No limit' : seconds === 60 ? '1 minute' : `${seconds / 60} minutes`);
+/** How long each turn may take. Only the host can change it. */
+function TurnTimePicker({ seconds, busy, onPick }: { seconds: number; busy: boolean; onPick: ((seconds: number) => void) | null }) {
+  return (
+    <div className="top-pick">
+      <div>
+        <b id="turn-label">Time per turn</b>
+        {onPick ? (
+          <select className="level" aria-labelledby="turn-label" value={seconds} disabled={busy} onChange={(e) => onPick(Number(e.target.value))}>
+            {TURN_TIMES.map((n) => <option key={n} value={n}>{turnLength(n)}</option>)}
+          </select>
+        ) : <span>{turnLength(seconds)}</span>}
+      </div>
     </div>
   );
 }

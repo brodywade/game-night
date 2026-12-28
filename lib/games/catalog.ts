@@ -32,6 +32,10 @@ export const catalog = {
     name: 'Quintet', categories: ['dice', 'party'], min: 2, max: 6, bots: true, colors: true, players: '2 to 6 players',
     blurb: 'Roll five dice up to three times, then fill a box on your scorecard. Go for straights, full houses and five of a kind.',
   },
+  regroup: {
+    name: 'Regroup', categories: ['board', 'strategy'], min: 2, max: 4, bots: true, turnTimes: true, players: '2 to 4 players',
+    blurb: 'Build runs and groups of numbered tiles, then pull the whole table apart to make yours fit. First to empty their rack wins.',
+  },
 } as const satisfies Record<string, { categories: readonly CategoryId[] } & Record<string, unknown>>;
 
 /** In Up and Down the River: the most cards a round can have before the 54 run out. */
@@ -41,6 +45,10 @@ export const DEFAULT_TOP = 7;
 /** In Spades: the scores a game can be played to. */
 export const GOALS = [200, 300, 500] as const;
 export const DEFAULT_GOAL = 500;
+
+/** In Regroup: seconds each turn may take. 0 is no limit. */
+export const TURN_TIMES = [60, 120, 0] as const;
+export const DEFAULT_TURN_TIME = 60;
 
 /** Piece colors players can pick from, in games that have them. */
 export const COLORS = ['red', 'blue', 'white', 'purple', 'green', 'orange', 'pink', 'gold', 'black'] as const;

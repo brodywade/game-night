@@ -8,6 +8,8 @@ import { ledge } from './ledge.ts';
 import { ledgeBot } from './ledge-bot.ts';
 import { quintet } from './quintet.ts';
 import { quintetBot } from './quintet-bot.ts';
+import { regroup } from './regroup.ts';
+import { regroupBot } from './regroup-bot.ts';
 import { river } from './river.ts';
 import { riverBot } from './river-bot.ts';
 import { spades } from './spades.ts';
@@ -15,4 +17,4 @@ import { spadesBot } from './spades-bot.ts';
 import type { GameDef } from './types.ts';
 import type { GameId } from './catalog.ts';
 
-export const games: Record<GameId, GameDef> = { chess: { ...chess, bot: chessBot }, 'last-card': { ...lastCard, bot: lastCardBot }, hexstead: { ...hexstead, bot: hexsteadBot }, river: { ...river, bot: riverBot }, ledge: { ...ledge, bot: ledgeBot }, spades: { ...spades, bot: spadesBot }, quintet: { ...quintet, bot: quintetBot } };
+export const games: Record<GameId, GameDef> = { chess: { ...chess, bot: chessBot }, 'last-card': { ...lastCard, bot: lastCardBot }, hexstead: { ...hexstead, bot: hexsteadBot }, river: { ...river, bot: riverBot }, ledge: { ...ledge, bot: ledgeBot }, spades: { ...spades, bot: spadesBot }, quintet: { ...quintet, bot: quintetBot }, regroup: { ...regroup, bot: regroupBot } };
