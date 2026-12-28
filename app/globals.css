@@ -444,4 +444,33 @@ button.rg-tile { cursor: grab; } button.rg-tile:hover { transform: translateY(-2
   .room-bar h1 { font-size: 18px; }
   .invite { gap: 8px; }
 }
+/* Way Back When. */
+.room-wayback { max-width: 1280px; }
+.tile-wayback .tile-art { background: radial-gradient(60% 90% at 50% 100%, #ffc94d30, transparent 70%), #0e1017; }
+.wb { --glow: var(--yellow); display: grid; gap: 16px; }
+.wb-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .wb-seats li { flex: 1 1 110px; max-width: 220px; min-width: 0; } .wb-seats .seat { width: 100%; min-width: 0; height: 100%; text-align: left; } .wb-seats .seat:hover, .wb-seats .seat[aria-pressed=true] { background: var(--raised); }
+.wb-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; } .wb-bar i { display: block; height: 100%; background: var(--glow); transition: width .3s; }
+.wb-play { width: 100%; max-width: 520px; margin: 0 auto; display: grid; gap: 12px; } .wb-play .btn { min-height: 52px; white-space: normal; }
+.wb-status { text-align: center; min-height: 52px; }
+.wb-event { min-height: 132px; padding: 18px 22px; border-radius: 16px; background: var(--raised); border: 2px solid var(--glow); display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; animation: rise .25s ease-out; }
+.wb-event b { font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--glow); } .wb-event p { font-size: 19px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.wb-event.right { border-color: var(--green); } .wb-event.right b { color: var(--green); } .wb-event.wrong { border-color: var(--red); } .wb-event.wrong b { color: var(--red); }
+.wb-mine { min-width: 0; } .wb-mine h2 { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; margin-bottom: 8px; font-size: 18px; }
+.wb-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 0; padding: 4px 0 10px; }
+.wb-card { --era: #c3cad9; flex: 0 0 150px; min-height: 140px; padding: 12px 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--era); overflow-wrap: break-word; }
+.wb-card b { display: block; margin-bottom: 6px; color: var(--era); font-size: 16px; font-weight: 800; line-height: 1.15; } .wb-card p { font-size: 13.5px; line-height: 1.35; }
+.era-dawn { --era: #ff9f6b; } .era-classical { --era: var(--yellow); } .era-medieval { --era: var(--green); } .era-early { --era: #5fd4e6; } .era-industrial { --era: #8fb6ff; } .era-modern { --era: #d3a4ff; }
+.wb-card.fresh { box-shadow: 0 0 0 2px var(--green); animation: rise .25s ease-out; }
+.wb-spot { flex: 0 0 26px; display: flex; } .wb-spot button { flex: 1; display: grid; place-items: center; } .wb-spot span { width: 22px; height: 100%; border-radius: 8px; border: 1.5px dashed #6f7790; color: var(--text); font-weight: 800; display: grid; place-items: center; } .wb-spot button:hover:not(:disabled) span { border-color: var(--glow); color: var(--glow); } .wb-spot [aria-pressed=true] span { background: var(--glow); border: 0; color: var(--ink) !important; }
+.art-wayback { display: flex; gap: 10px; width: 100%; padding: 0 16px; justify-content: center; } .art-wayback .wb-card { min-width: 0; flex: 0 1 92px; min-height: 124px; padding: 10px 8px; } .art-wayback b { font-size: 15px; } .art-wayback p { font-size: 13px; color: var(--text); } .art-wayback .unknown { --era: var(--yellow); border: 2px dashed var(--yellow); transform: translateY(-16px) rotate(4deg); }
+@media (max-width: 900px) {
+  .wb { gap: 12px; } .wb-seats { gap: 6px; } .wb-seats li { flex-basis: 78px; } .wb-seats .seat { padding: 7px 9px; gap: 2px; } .wb-seats .seat-name { font-size: 14px; } .wb-seats .seat-count { font-size: 13px; line-height: 1.25; }
+  .wb-play { position: sticky; top: 0; z-index: 3; padding: 8px 0 10px; gap: 8px; background: var(--bg); box-shadow: 0 12px 16px -8px var(--bg); } .wb-status { min-height: 46px; } .wb-status .turn-line { font-size: 16px; } .wb-status .log-line { font-size: 14px; line-height: 1.35; }
+  .wb-event { min-height: 92px; padding: 10px 14px; } .wb-event b { font-size: 21px; } .wb-event p { font-size: 17px; } .wb-play .btn { min-height: 48px; }
+  .wb-line { flex-flow: column; gap: 0; max-width: 520px; margin: 0 auto; padding: 0; overflow: visible; }
+  .wb-line .wb-card { flex: none; min-height: 0; padding: 9px 12px; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; border-top: 1px solid var(--line); border-left: 5px solid var(--era); } .wb-line .wb-card b { margin: 0; } .wb-line .wb-card p { font-size: 15px; }
+  .wb-spot { flex: 0 0 8px; } .placing .wb-spot { flex-basis: 48px; align-items: center; } .wb-spot button { height: 48px; } .wb-spot span { width: 100%; height: 36px; }
+}
+@media (max-width: 760px) { .room-wayback .room-bar { flex-wrap: nowrap; } .room-wayback .room-bar h1 { flex: 1 1 0; min-width: 0; font-size: 16px; } .room-wayback .room-bar .spacer { display: none; } }
+
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

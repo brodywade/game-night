@@ -17,11 +17,12 @@ import { QuintetBoard, QuintetRules } from './quintet-board.tsx';
 import { RegroupBoard, RegroupRules } from './regroup-board.tsx';
 import { RiverBoard, RiverRules } from './river-board.tsx';
 import { SpadesBoard, SpadesRules } from './spades-board.tsx';
+import { WaybackBoard, WaybackRules } from './wayback-board.tsx';
 import { useNickname } from './nickname.ts';
 import { useRoom, type Act } from './use-room.ts';
 
-const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard, regroup: RegroupBoard };
-const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules, regroup: RegroupRules };
+const boards = { chess: ChessBoard, 'last-card': LastCardBoard, hexstead: HexsteadBoard, river: RiverBoard, spades: SpadesBoard, ledge: LedgeBoard, quintet: QuintetBoard, wayback: WaybackBoard, regroup: RegroupBoard };
+const rules = { hexstead: HexsteadRules, river: RiverRules, spades: SpadesRules, ledge: LedgeRules, quintet: QuintetRules, wayback: WaybackRules, regroup: RegroupRules };
 
 export function RoomScreen({ code, accountName }: { code: string; accountName: string | null }) {
   const router = useRouter();

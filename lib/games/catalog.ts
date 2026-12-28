@@ -32,6 +32,10 @@ export const catalog = {
     name: 'Quintet', categories: ['dice', 'party'], min: 2, max: 6, bots: true, colors: true, players: '2 to 6 players',
     blurb: 'Roll five dice up to three times, then fill a box on your scorecard. Go for straights, full houses and five of a kind.',
   },
+  wayback: {
+    name: 'Way Back When', categories: ['card', 'party'], min: 2, max: 8, bots: true, players: '2 to 8 players',
+    blurb: 'Which came first? Place events from 10,000 BC to today on your timeline, and steal the ones your friends get wrong.',
+  },
   regroup: {
     name: 'Regroup', categories: ['board', 'strategy'], min: 2, max: 4, bots: true, turnTimes: true, players: '2 to 4 players',
     blurb: 'Build runs and groups of numbered tiles, then pull the whole table apart to make yours fit. First to empty their rack wins.',

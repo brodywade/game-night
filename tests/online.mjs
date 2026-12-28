@@ -415,6 +415,30 @@ async function tiles() {
   return `regroup, 2 people and a bot, ${turns + botTurns} turns`;
 }
 
+async function timelines() {
+  const [code, [a, b]] = await table('wayback', ['Ann', 'Ben']);
+  await a.act(code, { type: 'add-bot' });
+  await a.act(code, { type: 'start' });
+  await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
+  const idle = [a, b].find((p) => p.room.turn !== p.room.you);
+  assert.equal((await idle.move(code, { type: 'draw' })).status, 400, 'only on your turn');
+  const end = Date.now() + 40_000;
+  while (a.room.status === 'playing' && a.room.state.drawn < 5 && Date.now() < end) {
+    await wait(40);
+    const p = [a, b].find((x) => x.room.turn === x.room.you && x.room.status === 'playing');
+    if (!p) continue;
+    const { state: s, you } = p.room;
+    if (s.event) assert.deepEqual(Object.keys(s.event), ['text'], 'the date stays secret');
+    const res = await p.move(code, s.event ? { type: 'place', at: s.lines[you].length } : { type: 'draw' });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.equal(res.data.state.box, undefined);
+    await Promise.all([a, b].map((x) => x.until((r) => r.version >= res.data.version, 'the move')));
+  }
+  assert.ok(a.room.state.drawn >= 5, 'people and the bot take turns');
+  done([a, b]);
+  return 'way back when, 2 people and a bot, dates kept secret';
+}
+
 /** Plays the first allowed move until `enough`. */
 async function shuffle(p, code, enough) {
   while (!enough(p.room)) {
@@ -503,7 +527,7 @@ async function accounts() {
 
 // Accounts are only tested locally, so a live site never collects fake users.
 const local = new URL(base).hostname === 'localhost';
-const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), tiles(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
+const lines = await Promise.all([chess(), cards(2), cards(4), cards(8), cardBots(), island(2), island(4), solo(), trickTaking(), partners(), climbing(), scorecards(), timelines(), tiles(), chessBots(), flagged(), ...(local ? [accounts()] : [])]);
 lines.forEach((l) => console.log('ok  ' + l));
 const missing = await fetch(`${base}/api/rooms/ZZZZZ/stream`);
 assert.equal(missing.status, 404);

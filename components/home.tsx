@@ -9,6 +9,7 @@ import { LedgeArt } from './ledge-art.tsx';
 import { PlayingCard } from './playing-card.tsx';
 import { QuintetArt } from './quintet-art.tsx';
 import { TileFace } from './regroup-board.tsx';
+import { WaybackArt } from './wayback-board.tsx';
 import { useNickname } from './nickname.ts';
 
 /** The middle three rows of a real board: the numbers follow the game's spiral, with the badlands out of view. */
@@ -57,6 +58,7 @@ const art: Record<GameId, React.ReactNode> = {
   ),
   ledge: <LedgeArt />,
   quintet: <QuintetArt />,
+  wayback: <WaybackArt />,
   regroup: (
     <div className="art-regroup">
       {[[6, 19, 32, 45], [21, 22, 104, 24, 25]].map((set) => <div key={set[0]}>{set.map((id) => <TileFace key={id} id={id} />)}</div>)}

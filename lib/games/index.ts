@@ -14,7 +14,9 @@ import { river } from './river.ts';
 import { riverBot } from './river-bot.ts';
 import { spades } from './spades.ts';
 import { spadesBot } from './spades-bot.ts';
+import { wayback } from './wayback.ts';
+import { waybackBot } from './wayback-bot.ts';
 import type { GameDef } from './types.ts';
 import type { GameId } from './catalog.ts';
 
-export const games: Record<GameId, GameDef> = { chess: { ...chess, bot: chessBot }, 'last-card': { ...lastCard, bot: lastCardBot }, hexstead: { ...hexstead, bot: hexsteadBot }, river: { ...river, bot: riverBot }, ledge: { ...ledge, bot: ledgeBot }, spades: { ...spades, bot: spadesBot }, quintet: { ...quintet, bot: quintetBot }, regroup: { ...regroup, bot: regroupBot } };
+export const games: Record<GameId, GameDef> = { chess: { ...chess, bot: chessBot }, 'last-card': { ...lastCard, bot: lastCardBot }, hexstead: { ...hexstead, bot: hexsteadBot }, river: { ...river, bot: riverBot }, ledge: { ...ledge, bot: ledgeBot }, spades: { ...spades, bot: spadesBot }, quintet: { ...quintet, bot: quintetBot }, wayback: { ...wayback, bot: waybackBot }, regroup: { ...regroup, bot: regroupBot } };
