@@ -125,6 +125,18 @@ test('nobody sees another rack or the pool until the end', () => {
   assert.deepEqual((regroup.view(setUp('r1'), null) as any).rack, []);
 });
 
+test('you can see which tile you drew, until you play', () => {
+  const look = (s: any, p: string) => (regroup.view(s, p) as RegroupView).drawn;
+  let s = regroup.act(setUp('r1 r2 r3 r9'), 'a', { type: 'draw' }, seeded(1)) as any;
+  assert.deepEqual(look(s, 'a'), t("g5'"));
+  assert.deepEqual(look(s, 'b'), [], 'nobody else sees it');
+  assert.ok(!JSON.stringify(regroup.view(s, 'b')).includes('"a":['));
+  s = regroup.act(s, 'b', { type: 'draw' }, seeded(1));
+  assert.deepEqual(look(s, 'a'), t("g5'"), 'still marked on your next turn');
+  assert.deepEqual(look(play(s, 'r1 r2 r3'), 'a'), []);
+  assert.equal(look(regroup.expire!({ ...s, moving: true }), 'a').length, 3, 'a penalty marks all three');
+});
+
 test('leaving returns the tiles, and the last one left wins', () => {
   const s = regroup.setup(['a', 'b', 'c'], seeded(3), null, {}) as any, mover = regroup.turn(s)!;
   const next = regroup.leave(s, mover, seeded(1)) as any;

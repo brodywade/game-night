@@ -138,11 +138,13 @@ export function RegroupBoard({ room, act, busy }: { room: RoomView; act: Act; bu
     setSelected((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
   };
   const tile = (id: number) => {
-    const className = ['rg-tile', selected.includes(id) && 'picked', drag?.ids.includes(id) && 'lifted',
+    const drawn = s.drawn.includes(id) && !onTable.has(id), name = drawn ? `${tileName(id)}, just drawn` : tileName(id);
+    const face = <><TileFace id={id} />{drawn && <em aria-hidden="true">New</em>}</>;
+    const className = ['rg-tile', selected.includes(id) && 'picked', drag?.ids.includes(id) && 'lifted', drawn && 'drawn',
       onTable.has(id) && (changed ? !fixed.has(id) : s.fresh.includes(id)) && 'fresh'].filter(Boolean).join(' ');
     return canTouch(id) ? (
-      <button key={id} className={className} aria-label={tileName(id)} aria-pressed={selected.includes(id)} onPointerDown={(e) => grab(e, id)} onClick={() => pick(id)}><TileFace id={id} /></button>
-    ) : <span key={id} className={className} role="img" aria-label={tileName(id)}><TileFace id={id} /></span>;
+      <button key={id} className={className} aria-label={name} aria-pressed={selected.includes(id)} onPointerDown={(e) => grab(e, id)} onClick={() => pick(id)}>{face}</button>
+    ) : <span key={id} className={className} role="img" aria-label={name}>{face}</span>;
   };
 
   const submit = () => move({ type: 'play', table });
@@ -151,6 +153,8 @@ export function RegroupBoard({ room, act, busy }: { room: RoomView; act: Act; bu
 
   const latestLog = s.log.at(-1);
   let line = '', note = latestLog ? describe(latestLog, nameOf) : '';
+  // Only you get told which tile it was.
+  if (latestLog?.type === 'draw' && latestLog.player === me && s.drawn.length) note = `You drew ${s.drawn.map((id) => (isJoker(id) ? 'a joker' : `the ${tileName(id)}`)).join(' and ')}.`;
   if (!myTurn) {
     line = `${nameOf(room.turn ?? '')}’s turn`;
     if (s.moving) note = `${nameOf(room.turn!)} is moving tiles…`;

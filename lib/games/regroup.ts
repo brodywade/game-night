@@ -65,6 +65,8 @@ type State = {
   ends: number | null;
   /** Tiles that came off a rack in the latest play. */
   fresh: number[];
+  /** What each player picked up the last time they drew, until they play. Missing from games that began before this existed. */
+  drawn?: Record<string, number[]>;
   log: LogEntry[];
   /** Carried from game to game for as long as people stay. */
   totals: Record<string, Total>;
@@ -72,8 +74,10 @@ type State = {
   end: End | null;
 };
 
-export type RegroupView = Omit<State, 'racks' | 'pool' | 'passes' | 'ends'> & {
+export type RegroupView = Omit<State, 'racks' | 'pool' | 'passes' | 'ends' | 'drawn'> & {
   counts: Record<string, number>; rack: number[]; poolCount: number;
+  /** The tiles you drew last. Nobody else sees them. */
+  drawn: number[];
   /** Everyone's rack, once the game is over. */
   racks: Record<string, number[]> | null;
 };
@@ -112,6 +116,7 @@ function finish(s: State, winners: string[], reason: string, points: Record<stri
 function drawAndEnd(s: State, player: string, count: number, type: 'draw' | 'late' | 'penalty') {
   const got = s.pool.splice(-count);
   s.racks[player].push(...got);
+  s.drawn = { ...s.drawn, [player]: got };
   log(s, player, got.length || type !== 'draw' ? type : 'pass', got.length);
   s.passes = got.length ? 0 : s.passes + 1;
   if (s.passes < s.order.length) return startTurn(s, s.turn + 1);
@@ -197,6 +202,7 @@ export const regroup: GameDef<State> = {
         const opened = s.opened.includes(player), { table, used } = checkPlay({ table: s.table, rack: s.racks[player], opened }, action.table);
         s.table = table;
         s.fresh = used;
+        s.drawn = { ...s.drawn, [player]: [] };
         s.racks[player] = s.racks[player].filter((id) => !used.includes(id));
         s.passes = 0;
         if (!opened) s.opened.push(player);
@@ -230,9 +236,9 @@ export const regroup: GameDef<State> = {
     return s;
   },
 
-  view({ racks, pool, passes: _passes, ends: _ends, ...s }, viewer): RegroupView {
+  view({ racks, pool, passes: _passes, ends: _ends, drawn, ...s }, viewer): RegroupView {
     return {
-      ...s, counts: Object.fromEntries(s.order.map((p) => [p, racks[p].length])), rack: (viewer && racks[viewer]) || [], poolCount: pool.length,
+      ...s, counts: Object.fromEntries(s.order.map((p) => [p, racks[p].length])), rack: (viewer && racks[viewer]) || [], drawn: (viewer && drawn?.[viewer]) || [], poolCount: pool.length,
       racks: s.end ? racks : null,
     };
   },
