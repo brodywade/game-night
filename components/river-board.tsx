@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { cardsIn, roundCount, type Card, type RiverView, type RoundScore } from '@/lib/games/river.ts';
+import { cardsIn, roundCount, sortHand, type RiverView, type RoundScore } from '@/lib/games/river.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { Pip, PlayingCard, playingCardName } from './playing-card.tsx';
 import type { Act } from './use-room.ts';
@@ -15,9 +15,6 @@ const PLACES: Record<number, [number, number][]> = {
 };
 const TRICK_MS = 1600, SCORE_MS = 4000;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-/** Alternates colors where it can, with trumps at the right. */
-const handOrder = ['clubs', 'diamonds', 'hearts', 'spades'];
-const sorted = (hand: Card[]) => [...hand].sort((a, b) => handOrder.indexOf(a.suit) - handOrder.indexOf(b.suit) || a.rank - b.rank);
 
 export function RiverBoard({ room, act, busy }: { room: RoomView; act: Act; busy: boolean }) {
   const s = room.state as RiverView, me = room.you, over = s.phase === 'over';
@@ -130,7 +127,7 @@ export function RiverBoard({ room, act, busy }: { room: RoomView; act: Act; busy
 
       {seated && !over && (
         <div className={`hand rv-hand${s.hand.length > 14 ? ' many' : ''}`} aria-label={looking ? 'Waiting for the next cards' : `Your hand, ${plural(s.hand.length, 'card')}`}>
-          {!looking && sorted(s.hand).map((card) => {
+          {!looking && sortHand(s.hand).map((card) => {
             const ok = s.playable.includes(card.id);
             return (
               <button key={card.id} aria-label={playingCardName(card)} disabled={!ok || busy || stage === 'trick'} onClick={() => move({ type: 'play', cardId: card.id })}

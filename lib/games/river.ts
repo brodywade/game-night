@@ -61,6 +61,15 @@ export function legal(hand: Card[], led: Suit | undefined): Card[] {
   return same.length ? same : hand;
 }
 
+/** Sorts a hand so red and black suits alternate, with trumps at the right unless that would put two red suits together. */
+export function sortHand(hand: Card[]): Card[] {
+  const has = (suit: Suit) => hand.some((c) => c.suit === suit);
+  const order: Suit[] = has('clubs') ? ['diamonds', 'clubs', 'hearts', 'spades'] : has('diamonds') ? ['diamonds', 'spades', 'hearts'] : ['hearts', 'spades'];
+  // Without diamonds or hearts, the red suit left goes between the black ones.
+  if (has('clubs') && !has('hearts')) order.splice(0, 2, 'clubs', 'diamonds');
+  return [...hand].sort((a, b) => order.indexOf(a.suit) - order.indexOf(b.suit) || a.rank - b.rank);
+}
+
 /** The bid the dealer can't make, because the bids would add up to the number of tricks. */
 export function barredBid(cards: number, players: number, bids: Record<string, number>): number | null {
   const made = Object.values(bids);

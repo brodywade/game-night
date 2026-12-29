@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { topLimit } from '../lib/games/catalog.ts';
-import { barredBid, beats, buildDeck, cardsIn, HIGH_JOKER, legal, LOW_JOKER, points, river, roundCount, winning, type Card, type Suit } from '../lib/games/river.ts';
+import { barredBid, beats, buildDeck, cardsIn, HIGH_JOKER, legal, LOW_JOKER, points, river, roundCount, sortHand, winning, type Card, type Suit } from '../lib/games/river.ts';
 import { chooseBid, chooseCard, riverBot } from '../lib/games/river-bot.ts';
 
 /** Repeatable random numbers. */
@@ -46,6 +46,21 @@ test('jokers follow suit as spades', () => {
   assert.deepEqual(legal([joker, heart, club], 'hearts'), [heart], 'a joker cannot dodge hearts');
   assert.deepEqual(legal([joker, club], 'hearts'), [joker, club]);
   assert.deepEqual(legal([joker, heart], undefined), [joker, heart]);
+});
+
+test('suits in a hand alternate colors, whichever suits it holds', () => {
+  const suits: Suit[] = ['spades', 'hearts', 'clubs', 'diamonds'], red = (s: Suit) => s === 'hearts' || s === 'diamonds';
+  for (let mask = 1; mask < 16; mask++) {
+    const held = suits.filter((_, i) => mask & (1 << i));
+    const hand = sortHand(held.flatMap((s) => [card(s, 9), card(s, 3)]));
+    assert.equal(hand.length, held.length * 2);
+    const runs = hand.map((c) => c.suit).filter((s, i, all) => s !== all[i - 1]);
+    assert.equal(runs.length, held.length, 'each suit stays together');
+    for (let i = 0; i < hand.length; i += 2) assert.ok(hand[i].rank < hand[i + 1].rank);
+    // Two suits of one color and nothing else can't alternate.
+    if (held.some(red) && !held.every(red)) for (let i = 1; i < runs.length; i++) assert.notEqual(red(runs[i]), red(runs[i - 1]), runs.join(' '));
+  }
+  assert.equal(sortHand([card('spades', HIGH_JOKER), card('hearts', 5), card('spades', LOW_JOKER), card('clubs', 2)]).at(-1)!.rank, HIGH_JOKER);
 });
 
 test('scoring', () => {
