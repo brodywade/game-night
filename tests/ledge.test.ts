@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { climb, COLUMNS, columnsOf, HEIGHT, ledge, pairingsOf, positionOf, type LedgeView } from '../lib/games/ledge.ts';
+import { climb, COLUMNS, HEIGHT, ledge, pairingsOf, positionOf, type LedgeView } from '../lib/games/ledge.ts';
 import { chooseAction, ledgeBot } from '../lib/games/ledge-bot.ts';
 
 function seeded(seed: number) {
@@ -67,17 +67,23 @@ test('a roll with no move is a bust: the climb is lost and the turn passes', () 
   assert.deepEqual([s.last!.dice, s.last!.climbers], [[4, 4, 4, 4], { 2: 1, 3: 2, 12: 1 }]);
 });
 
-test('reaching the top closes a column and clears it, and three columns win', () => {
+test('reaching the top closes a column and clears it', () => {
   const camps = { a: { 7: 2 }, b: { 12: 2, 7: 5 } };
   let s = stop(start({ climbers: { 12: 3, 7: 3 }, camps }));
   assert.deepEqual([s.owners, s.camps], [{ 12: 'a' }, { a: { 7: 3 }, b: { 7: 5 } }]);
   assert.equal(ledge.result(s), null);
-  s = start({ climbers: { 12: 3 }, owners: { 2: 'a', 3: 'a' }, camps });
-  assert.equal(ledge.result(s), null, 'the top only counts once you stop');
-  s = stop(s);
+  s = pick(roll(start({ climbers: { 12: 2 }, owners: { 2: 'a' }, camps }), 6, 6, 3, 4), 7, 12);
+  assert.deepEqual([ledge.result(s), s.owners, ledge.turn(s)], [null, { 2: 'a' }, 'a'], 'a second column only counts once you stop');
+});
+
+test('the third column ends the game at once, without stopping', () => {
+  const camps = { a: { 7: 2 }, b: { 12: 2, 7: 5 } };
+  let s = pick(roll(start({ climbers: { 12: 2 }, owners: { 2: 'a' }, camps }), 6, 6, 3, 4), 7, 12);
+  s = pick(roll({ ...s, climbers: { ...s.climbers, 3: 4 } }, 1, 2, 3, 4), 3, 7);
+  assert.deepEqual([s.owners, s.camps], [{ 2: 'a', 3: 'a', 12: 'a' }, { a: { 7: 4 }, b: { 7: 5 } }], 'the whole climb is saved');
   assert.deepEqual(ledge.result(s), { winners: ['a'], reason: 'reached the top of 3 columns' });
   assert.equal(ledge.turn(s), null);
-  assert.throws(() => ledge.act(s, 'b', { type: 'roll' }, seeded(1)), /over/);
+  for (const p of ['a', 'b']) for (const type of ['roll', 'stop']) assert.throws(() => ledge.act(s, p, { type }, seeded(1)), /over/);
 });
 
 test('moves out of order are refused', () => {
@@ -117,9 +123,7 @@ function ruleOf28(v: LedgeView) {
     return sum;
   };
   if (v.phase === 'pick') return { type: 'pick', cols: v.pairings.flatMap((x) => x.moves).reduce((a, b) => (score(climb(p, b)) > score(climb(p, a)) ? b : a)) };
-  const cols = Object.keys(v.climbers).map(Number), me = v.order[v.turn];
-  const wins = columnsOf(v.owners, me).length + cols.filter((c) => v.climbers[c] === HEIGHT[c]).length >= 3;
-  return { type: cols.length && (wins || (cols.length === 3 && score(v.climbers) >= 28)) ? 'stop' : 'roll' };
+  return { type: Object.keys(v.climbers).length === 3 && score(v.climbers) >= 28 ? 'stop' : 'roll' };
 }
 
 function playOut(n: number, seed: number, brains: ((v: LedgeView) => any)[]) {

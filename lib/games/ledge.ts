@@ -69,6 +69,9 @@ export function pairingsOf(p: Position, d: number[]): Pairing[] {
 }
 
 export const columnsOf = (owners: State['owners'], player: string) => COLUMNS.filter((c) => owners[c] === player);
+const toppedIn = (climbers: Climb) => Object.keys(climbers).map(Number).filter((c) => climbers[c] === HEIGHT[c]);
+/** Whether these climbers bring the player to the columns they need. That ends the game on the spot. */
+export const wins = (owners: State['owners'], climbers: Climb, player: string) => columnsOf(owners, player).length + toppedIn(climbers).length >= TO_WIN;
 export const positionOf = (s: Pick<State, 'order' | 'turn' | 'camps' | 'owners' | 'climbers'>): Position =>
   ({ owners: s.owners, climbers: s.climbers, camp: s.camps[s.order[s.turn]] });
 
@@ -79,6 +82,18 @@ const endTurn = (s: State, kind: TurnEnd['kind'], topped: number[]) => {
   s.picked = [];
   s.phase = 'roll';
   s.turn = (s.turn + 1) % s.order.length;
+};
+
+/** Saves the climb, closes the columns it finished, and ends the game if that makes enough of them. */
+const bank = (s: State, player: string) => {
+  const topped = toppedIn(s.climbers), won = wins(s.owners, s.climbers, player);
+  Object.assign(s.camps[player], s.climbers);
+  for (const col of topped) {
+    s.owners[col] = player;
+    for (const camp of Object.values(s.camps)) delete camp[col];
+  }
+  endTurn(s, 'stop', topped);
+  if (won) Object.assign(s, { phase: 'over', winners: [player], reason: `reached the top of ${columnsOf(s.owners, player).length} columns` });
 };
 
 export const ledge: GameDef<State> = {
@@ -111,23 +126,13 @@ export const ledge: GameDef<State> = {
       s.climbers = climb(positionOf(s), move);
       s.picked = move;
       s.phase = 'roll';
+      if (wins(s.owners, s.climbers, player)) bank(s, player);
       return s;
     }
     if (action?.type !== 'stop') throw new GameError('Unknown move.');
     if (s.phase !== 'roll') throw new GameError('Choose a pairing first.');
     if (!Object.keys(s.climbers).length) throw new GameError('Roll at least once.');
-    Object.assign(s.camps[player], s.climbers);
-    const topped = Object.keys(s.climbers).map(Number).filter((c) => s.climbers[c] === HEIGHT[c]);
-    for (const col of topped) {
-      s.owners[col] = player;
-      for (const camp of Object.values(s.camps)) delete camp[col];
-    }
-    endTurn(s, 'stop', topped);
-    if (columnsOf(s.owners, player).length >= TO_WIN) {
-      s.phase = 'over';
-      s.winners = [player];
-      s.reason = `reached the top of ${columnsOf(s.owners, player).length} columns`;
-    }
+    bank(s, player);
     return s;
   },
 

@@ -1,4 +1,4 @@
-import { climb, columnsOf, HEIGHT, movesFor, positionOf, TO_WIN, type Climb, type LedgeView } from './ledge.ts';
+import { climb, HEIGHT, movesFor, positionOf, wins, type Climb, type LedgeView } from './ledge.ts';
 
 /** Every roll of four dice as its pairs of sums, with how often it comes up. */
 const ROLLS = (() => {
@@ -40,13 +40,12 @@ export function chooseAction(v: LedgeView): { type: 'roll' | 'stop' } | { type: 
     const moves = v.pairings.flatMap((x) => x.moves);
     const value = (cols: number[]) => {
       const next = { ...p, climbers: climb(p, cols) };
+      if (wins(v.owners, next.climbers, v.order[v.turn])) return Infinity;
       return Math.max(gained(p, next.climbers), worthRolling(next));
     };
     return { type: 'pick', cols: moves.map((cols) => ({ cols, value: value(cols) })).reduce((a, b) => (b.value > a.value ? b : a)).cols };
   }
-  const climbers = Object.entries(v.climbers), topped = climbers.filter(([c, at]) => at === HEIGHT[Number(c)]).length;
-  if (!climbers.length) return { type: 'roll' };
-  if (columnsOf(v.owners, v.order[v.turn]).length + topped >= TO_WIN) return { type: 'stop' };
+  if (!Object.keys(v.climbers).length) return { type: 'roll' };
   return { type: worthRolling(p) > gained(p, v.climbers) ? 'roll' : 'stop' };
 }
 

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CLIMBERS, columnsOf, HEIGHT, TO_WIN, type Climb, type LedgeView } from '@/lib/games/ledge.ts';
+import { CLIMBERS, columnsOf, TO_WIN, type Climb, type LedgeView } from '@/lib/games/ledge.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { Die } from './hexstead-art.tsx';
 import { Mountain } from './ledge-art.tsx';
@@ -34,8 +34,6 @@ export function LedgeBoard({ room, act, busy }: { room: RoomView; act: Act; busy
   const color = (id: string) => room.seats.find((p) => p.id === id)?.color ?? 'none';
   const climbers: Climb = bust?.climbers ?? s.climbers, dice = bust?.dice ?? s.dice;
   const used = Object.keys(climbers).length;
-  const topped = Object.keys(s.climbers).map(Number).filter((c) => s.climbers[c] === HEIGHT[c]);
-  const winning = !!room.turn && topped.length > 0 && columnsOf(s.owners, room.turn).length + topped.length >= TO_WIN;
   const move = (m: Record<string, unknown>) => act({ type: 'move', move: m });
 
   let line = '', note = '';
@@ -48,8 +46,8 @@ export function LedgeBoard({ room, act, busy }: { room: RoomView; act: Act; busy
     if (s.pairings.some((p) => p.moves.length > 1)) note = 'Where only one pair can move, you choose which.';
   } else if (myTurn && !used) line = 'Your turn. Roll the dice';
   else if (myTurn) {
-    line = winning ? 'Stop now and you win!' : 'Roll again, or stop here?';
-    note = winning ? '' : used < CLIMBERS ? `You have ${CLIMBERS - used} more ${CLIMBERS - used === 1 ? 'climber' : 'climbers'} to place.` : 'All your climbers are out.';
+    line = 'Roll again, or stop here?';
+    note = used < CLIMBERS ? `You have ${CLIMBERS - used} more ${CLIMBERS - used === 1 ? 'climber' : 'climbers'} to place.` : 'All your climbers are out.';
   } else line = s.phase === 'pick' ? `${nameOf(room.turn!)} is choosing a pair` : `${nameOf(room.turn!)}’s turn`;
   if (!note && !used && !dice && s.last?.kind === 'stop' && s.phase !== 'over')
     note = `${nameOf(s.last.player)} stopped${s.last.topped.length ? ` and finished ${s.last.topped.length > 1 ? 'columns' : 'column'} ${s.last.topped.join(' and ')}` : ''}.`;
@@ -107,8 +105,8 @@ export function LedgeBoard({ room, act, busy }: { room: RoomView; act: Act; busy
           )}
           {me && s.phase !== 'over' && !picking && (
             <div className="lg-actions">
-              <button className={`btn${winning && myTurn ? '' : ' primary'}`} disabled={busy || !myTurn} onClick={() => move({ type: 'roll' })}>{myTurn && used ? 'Roll again' : 'Roll dice'}</button>
-              <button className={`btn${winning && myTurn ? ' loud' : ''}`} disabled={busy || !myTurn || !used} onClick={() => move({ type: 'stop' })}>Stop and save</button>
+              <button className="btn primary" disabled={busy || !myTurn} onClick={() => move({ type: 'roll' })}>{myTurn && used ? 'Roll again' : 'Roll dice'}</button>
+              <button className="btn" disabled={busy || !myTurn || !used} onClick={() => move({ type: 'stop' })}>Stop and save</button>
             </div>
           )}
         </div>
@@ -120,7 +118,7 @@ export function LedgeBoard({ room, act, busy }: { room: RoomView; act: Act; busy
 export function LedgeRules() {
   return (
     <div className="rules">
-      <p>Be the first to reach the top of <b>3 columns</b>.</p>
+      <p>Be the first to reach the top of <b>3 columns</b>. The game ends the moment you get your third, with no need to stop first.</p>
       <p>On your turn, roll four dice and split them into <b>two pairs</b>. Each pair’s total is a column, and you climb one space in each. A pair of 7s climbs two spaces in column 7.</p>
       <p>You have <b>3 climbers</b> a turn, one per column. Once all three are out, only their columns can move. If both pairs can move you must take both. If only one can, you take that one, and if there’s a climber for either but not both, you choose.</p>
       <p>After each move, <b>roll again or stop</b>. Stopping saves your climb: tents mark your spots, and you carry on from them next time.</p>
