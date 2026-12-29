@@ -323,7 +323,7 @@ button.hs-card:hover { transform: translateY(-8px); } .hs-card.ready .hs-face { 
 .rv-info { min-height: 32px; } .bids { position: absolute; z-index: 2; left: 50%; top: 48%; translate: -50% -50%; width: min(48%, 330px); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .bids.for-2, .bids.for-3 { width: min(92%, 640px); } .bids.for-2 { top: 50%; } .bids.for-3 { top: 58%; } .bids .btn { width: 46px; padding: 0; font-size: 18px; box-shadow: 0 4px 12px #0006; } .bids .btn:disabled { text-decoration: line-through; opacity: .45; }
 .rv-hand { min-height: calc(var(--card-w) * 1.43 + 28px); } .rv-hand.many .hand-card { min-width: 24px; } .rv-hand .ready:hover:not(:disabled) { transform: translateY(-10px); }
 .rv-sheet { width: 100%; max-width: 820px; margin: 0 auto; } .sheet { overflow-x: auto; } .sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
-.sheet th, .sheet td { padding: 7px 10px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); } .sheet td b { color: var(--muted); } .sheet td span { display: block; font-size: 13px; } .sheet .made b { color: var(--green); } .sheet tfoot b { color: var(--text); font-size: 17px; }
+.sheet th, .sheet td { padding: 7px 10px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); } .sheet td b { color: var(--muted); } .sheet td span { display: block; font-size: 13px; } .sheet .made b { color: var(--green); } .sheet .missed b { color: var(--red); } .sheet tfoot b { color: var(--text); font-size: 17px; }
 
 /* One More Ledge. */
 .room-ledge { max-width: 1240px; }

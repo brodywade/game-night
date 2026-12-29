@@ -166,7 +166,7 @@ function ScoreSheet({ s, nameOf }: { s: RiverView; nameOf: (id: string) => strin
               <th scope="row">{h.cards}</th>
               {s.order.map((p) => {
                 const r = h.results[p];
-                return <td key={p} className={r.points ? 'made' : ''}><b>{r.points}</b> <span className="muted">{r.won} of {r.bid}</span></td>;
+                return <td key={p} className={r.points ? 'made' : 'missed'}><b>{r.points}</b> <span className="muted">{r.won} of {r.bid}</span></td>;
               })}
             </tr>
           ))}
