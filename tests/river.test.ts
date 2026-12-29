@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { topLimit } from '../lib/games/catalog.ts';
-import { barredBid, beats, buildDeck, cardsIn, HIGH_JOKER, legal, LOW_JOKER, points, river, roundCount, sortHand, winning, type Card, type Suit } from '../lib/games/river.ts';
+import { ALL_ZERO, barredBid, beats, buildDeck, cardsIn, HIGH_JOKER, legal, LOW_JOKER, points, river, roundCount, sortHand, winning, type Card, type Suit } from '../lib/games/river.ts';
 import { chooseBid, chooseCard, riverBot } from '../lib/games/river-bot.ts';
 
 /** Repeatable random numbers. */
@@ -95,6 +95,26 @@ test('bidding starts after the dealer and the first highest bid leads', () => {
   assert.equal(river.turn(s), 'd', 'd bid 1 before a did');
 });
 
+test('when everyone bids 0, the same dealer deals the same round again', () => {
+  for (const round of [0, 2]) {
+    let s = river.leave(start(4, 5, 3), 'd', seeded(3));
+    s.round = round;
+    s = river.leave(s, 'c', seeded(4));
+    const before = river.view(s, null) as any, first = river.turn(s)!, old = JSON.stringify(s.hands), rng = seeded(8);
+    s = river.act(s, first, { type: 'bid', bid: 0 }, rng);
+    assert.equal(s.redealt, 'c', 'not until everyone has bid');
+    s = river.act(s, river.turn(s)!, { type: 'bid', bid: 0 }, rng);
+    const v = river.view(s, null) as any;
+    assert.deepEqual([v.phase, v.round, v.cards, v.dealer, v.bids, v.redealt], ['bid', round, before.cards, before.dealer, {}, ALL_ZERO]);
+    assert.equal(river.turn(s), first, 'the same player bids first');
+    assert.notEqual(JSON.stringify(s.hands), old);
+    assert.equal(s.history.length, 0, 'nobody scores');
+    s = river.act(s, first, { type: 'bid', bid: 1 }, rng);
+    s = river.act(s, river.turn(s)!, { type: 'bid', bid: 0 }, rng);
+    assert.equal(s.phase, 'play', 'one trick bid is enough');
+  }
+});
+
 test('full games keep every rule, for every table size', () => {
   for (let n = 2; n <= 6; n++) {
     const rng = seeded(n), top = topLimit(n);
@@ -117,6 +137,7 @@ test('full games keep every rule, for every table size', () => {
     }
     assert.equal(s.history.length, roundCount(top));
     for (const h of s.history) {
+      assert.ok(Object.values(h.results).some((r) => r.bid), 'someone bid a trick');
       assert.equal(Object.values(h.results).reduce((a, r) => a + r.won, 0), h.cards);
       if (h.cards > 1) assert.notEqual(Object.values(h.results).reduce((a, r) => a + r.bid, 0), h.cards);
     }

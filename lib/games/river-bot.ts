@@ -1,9 +1,12 @@
-import { barredBid, beats, buildDeck, legal, points, type Card, type RiverView, type Suit } from './river.ts';
+import { ALL_ZERO, barredBid, beats, buildDeck, legal, points, type Card, type RiverView, type Suit } from './river.ts';
 import type { Rng } from './types.ts';
 
 const deck = buildDeck();
 /** Roughly how many card plays a bot imagines before each decision. Takes a small fraction of a second. */
 const EFFORT = 150_000;
+
+/** Bidding 0 after everyone else did deals the round again. A fresh round earns a bot about this much. */
+const REDEAL_WORTH = 8;
 
 /** Rough chance that a card takes a trick. */
 function strength({ suit, rank }: Card): number {
@@ -95,7 +98,8 @@ export function chooseBid(v: RiverView, me: string, rng: Rng): number {
       totals.set(bid, totals.get(bid)! + worth(bid, playOut(hands.map((h) => [...h]), bids, [], leader, null)));
     }
   }
-  return bestOf(options, (b) => totals.get(b)!);
+  const redeals = Object.keys(v.bids).length === n - 1 && Object.values(v.bids).every((b) => b === 0);
+  return bestOf(options, (b) => (redeals && b === 0 ? REDEAL_WORTH * samples : totals.get(b)!));
 }
 
 export function chooseCard(v: RiverView, me: string, rng: Rng): number {
@@ -121,6 +125,7 @@ export const riverBot = {
   /** Leaves everyone time to see who took the trick, and how the round was scored. */
   wait(v: RiverView, me: string, turn: string | null): number | null {
     if (turn !== me) return null;
+    if (v.phase === 'bid' && v.redealt === ALL_ZERO && !Object.keys(v.bids).length) return 3000;
     if (v.phase === 'bid') return v.history.length && !Object.keys(v.bids).length ? 5600 : 1100;
     return !v.trick.length && v.last?.round === v.round ? 2100 : 1000;
   },

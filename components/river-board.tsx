@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { cardsIn, roundCount, sortHand, type RiverView, type RoundScore } from '@/lib/games/river.ts';
+import { ALL_ZERO, cardsIn, roundCount, sortHand, type RiverView, type RoundScore } from '@/lib/games/river.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { Pip, PlayingCard, playingCardName } from './playing-card.tsx';
 import type { Act } from './use-room.ts';
@@ -121,7 +121,7 @@ export function RiverBoard({ room, act, busy }: { room: RoomView; act: Act; busy
 
       <div className="lc-info rv-info">
         <p className="turn-line" aria-live="polite">{line}</p>
-        {s.redealt && bidding && <p className="log-line">{nameOf(s.redealt)} left, so this round was dealt again.</p>}
+        {s.redealt && bidding && <p className="log-line">{s.redealt === ALL_ZERO ? 'Everyone bid 0' : `${nameOf(s.redealt)} left`}, so this round was dealt again.</p>}
         {myTurn && s.barred !== null && <p className="log-line">You’re the dealer, so you can’t bid {s.barred}: the bids can’t add up to {s.cards}.</p>}
       </div>
 
@@ -181,7 +181,7 @@ export function RiverRules() {
   return (
     <div className="rules">
       <p>Round one deals <b>one card each</b>. Every round deals one more until you reach the top, then one fewer until you’re back to one card.</p>
-      <p><b>Bid</b> how many tricks you’ll take. The player after the dealer bids first. The dealer bids last and can’t make the bids add up to the number of tricks, except in one-card rounds.</p>
+      <p><b>Bid</b> how many tricks you’ll take. The player after the dealer bids first. The dealer bids last and can’t make the bids add up to the number of tricks, except in one-card rounds. If everyone bids 0, the round is dealt again.</p>
       <p>The <b>highest bid leads</b>. If bids tie, whoever said it first leads. After that, whoever takes a trick leads the next one.</p>
       <p><b>Follow the suit that was led</b> if you can. If you can’t, play anything. Aces are high.</p>
       <p><b>Spades beat every other suit.</b> The two jokers are the top spades: the high joker beats everything, and the low joker beats all but the high one. If spades are led, a joker counts as a spade.</p>

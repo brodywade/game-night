@@ -10,6 +10,7 @@ export type RoundScore = { round: number; cards: number; dealer: string; results
 export type Trick = { n: number; round: number; plays: Play[]; winner: string; endsRound: boolean };
 
 export const LOW_JOKER = 15, HIGH_JOKER = 16;
+export const ALL_ZERO = 'all-zero';
 export const SUITS: Suit[] = ['spades', 'hearts', 'clubs', 'diamonds'];
 
 type State = {
@@ -34,7 +35,7 @@ type State = {
   tricks: number;
   last: Trick | null;
   history: RoundScore[];
-  /** Name of whoever left, when that made this round start over. */
+  /** Why this round was dealt again: the player who left, or ALL_ZERO when nobody bid a trick. */
   redealt: string | null;
   winners: string[];
   reason: string;
@@ -145,6 +146,12 @@ export const river: GameDef<State> = {
       s.bids[player] = bid;
       s.turn = (s.turn + 1) % s.order.length;
       if (Object.keys(s.bids).length < s.order.length) return s;
+      if (Object.values(s.bids).every((b) => b === 0)) {
+        // Nobody wants a trick, so the same dealer deals the same round again.
+        s.redealt = ALL_ZERO;
+        deal(s, rng);
+        return s;
+      }
       // The highest bid leads. On a tie it is whoever said it first, and bidding ends back where it started.
       const bidders = s.order.map((_, i) => (s.turn + i) % s.order.length);
       s.turn = bidders.reduce((best, i) => (s.bids[s.order[i]] > s.bids[s.order[best]] ? i : best));

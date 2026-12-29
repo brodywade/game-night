@@ -267,7 +267,9 @@ async function trickTaking() {
     const p = [a, b].find((x) => x.room.turn === x.room.you && x.room.status === 'playing');
     if (!p) continue;
     const { state: s } = p.room;
-    const res = await p.move(code, s.phase === 'bid' ? { type: 'bid', bid: s.barred === 0 ? 1 : 0 } : { type: 'play', cardId: s.playable[0] });
+    // Ann wants a trick and Ben doesn't, so rounds aren't dealt again for having no bids.
+    const want = p === a ? 1 : 0;
+    const res = await p.move(code, s.phase === 'bid' ? { type: 'bid', bid: want === s.barred ? 1 - want : want } : { type: 'play', cardId: s.playable[0] });
     assert.equal(res.status, 200, JSON.stringify(res.data));
     await p.until((r) => r.version >= res.data.version, 'its own move');
   }
