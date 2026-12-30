@@ -165,11 +165,15 @@ function playSimply(table: number[][], rack: number[], weights: Weights): number
 const tile = (num: number) => 10 + num / 10;
 /** Jokers are only worth using to get rid of two more tiles, until someone is about to go out. */
 const SAVE: Weights = { tile, joker: () => -15 }, SPEND: Weights = { tile, joker: () => 13 };
-/** How many times in 10 a bot thinks of taking the table apart. */
-const REARRANGES = 6;
+/** How many times in 100 a bot overlooks each tile on its rack for a turn. */
+const OVERLOOKS = 30;
+/** How many times in 100 it thinks of rearranging, and then only one set at a time. */
+const REARRANGES = 10;
 
 export function choosePlay(v: RegroupView, me: string, rng: Rng): { type: 'play'; table: number[][] } | { type: 'draw' } {
-  const { table, rack } = v, old = table.flat(), used = (sets: number[][]) => sets.flat().length - old.length;
+  // With nothing left to draw it looks harder, so a game never ends while there are easy plays.
+  const rack = v.rack.filter(() => !v.poolCount || rng(100) >= OVERLOOKS);
+  const { table } = v, old = table.flat(), used = (sets: number[][]) => sets.flat().length - old.length;
   if (!v.opened.includes(me)) {
     const value: Weights = { tile: (n) => n, joker: (n) => n };
     for (const tiles of [rack.filter((id) => !isJoker(id)), rack]) {
@@ -181,10 +185,16 @@ export function choosePlay(v: RegroupView, me: string, rng: Rng): { type: 'play'
   const danger = v.order.some((p) => p !== me && v.counts[p] <= 3) || !v.poolCount, weights = danger ? SPEND : SAVE;
   const ideas = [playSimply(table, rack, weights), playSimply(table, rack, SPEND)];
   // Going out wins, however many jokers it takes. Otherwise the first idea stands.
-  let best = used(ideas[1]) === rack.length ? ideas[1] : ideas[0];
-  if (used(best) < rack.length && (rng(10) < REARRANGES || !v.poolCount)) {
-    const all = solve(old, rack, SPEND), better = all && used(all) === rack.length ? all : solve(old, rack, weights);
-    if (better && used(better) > used(best)) best = settle(table, better);
+  let best = used(ideas[1]) === v.rack.length ? ideas[1] : ideas[0];
+  if (rng(100) < REARRANGES) {
+    // Takes one set apart to fit in tiles that are left, such as splitting a run or borrowing from a group of four.
+    const placed = new Set(best.flat()), left = rack.filter((id) => !placed.has(id));
+    for (const [i, set] of best.entries()) {
+      const sets = left.length ? solve(set, left, weights) : null;
+      if (!sets || sets.flat().length <= set.length) continue;
+      best = settle(best, [...best.filter((_, k) => k !== i), ...sets]);
+      break;
+    }
   }
   return used(best) ? { type: 'play', table: best } : { type: 'draw' };
 }
