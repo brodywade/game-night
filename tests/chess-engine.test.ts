@@ -68,3 +68,11 @@ test('running out of nodes leaves the position as it was', () => {
   assert.equal(finish(new Search(p, [], { depth: 20, nodes: 5000, margin: 0 })).length, 20);
   assert.equal(JSON.stringify(p.copy()), before);
 });
+
+test('running out of nodes keeps moves made before the search', () => {
+  const p = new Position(START), before = JSON.stringify(p.copy()), [first] = p.legal();
+  p.make(first);
+  for (const run = new Search(p, [], { depth: 10, nodes: 3000, margin: 0 }).run(); !run.next().done;);
+  p.unmake();
+  assert.equal(JSON.stringify(p.copy()), before);
+});

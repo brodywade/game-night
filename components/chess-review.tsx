@@ -57,6 +57,15 @@ function Arrow({ from, to, flipped }: { from: string; to: string; flipped: boole
   );
 }
 
+const percent = (chance: number) => `${Math.round(chance * 100)}%`;
+
+/** The next few moves the engine expects, numbered from the move being shown. */
+function Line({ of, ply }: { of: string[]; ply: number }) {
+  if (of.length < 2) return null;
+  const text = of.slice(0, 5).map((san, i) => ((ply + i) % 2 || !i ? `${Math.ceil((ply + i) / 2)}${(ply + i) % 2 ? '.' : '…'} ` : '') + san).join(' ');
+  return <p className="muted">Likely to go on: {text}</p>;
+}
+
 export default function ChessReview({ room }: { room: RoomView }) {
   const s = room.state as ChessView, total = s.moves.length, line = s.moves.join(' ');
   const { labels, failed } = useLabels(line);
@@ -143,8 +152,16 @@ export default function ChessReview({ room }: { room: RoomView }) {
               <h3>{shown && <Mark of={shown.label} />}<span>{number(at)} {san}</span>{shown && <b className={`mark-${shown.label}`}>{LABELS[shown.label].name}</b>}</h3>
               {shown ? (
                 <>
-                  <p className="muted">{shown.opening ? `${shown.opening}. ` : ''}{LABELS[shown.label].means}</p>
-                  <p>{isBest ? 'This was the best move available.' : <>Best move: <strong>{shown.best.san}</strong> <span className="muted">(green arrow)</span></>}</p>
+                  {shown.opening && <p className="muted">{shown.opening}</p>}
+                  <p>{shown.why}</p>
+                  {isBest ? <Line of={shown.line} ply={at} /> : (
+                    <div className="better">
+                      <p>Best move: <strong>{shown.best.san}</strong> <span className="muted">(green arrow)</span></p>
+                      {shown.bestWhy && <p>{shown.bestWhy}</p>}
+                      <Line of={shown.bestLine} ply={at} />
+                    </div>
+                  )}
+                  <p className="muted">{at % 2 ? 'White' : 'Black'}’s winning chances: {isBest || percent(shown.top) === percent(shown.left) ? `about ${percent(shown.left)}` : `about ${percent(shown.left)}, or ${percent(shown.top)} with the best move`}</p>
                 </>
               ) : <p className="muted">{failed ? 'This move couldn’t be reviewed.' : 'Still looking at this move…'}</p>}
             </>

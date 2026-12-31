@@ -45,6 +45,13 @@ test('colors swap on a rematch', () => {
   assert.equal(chess.setup(['w', 'b'], () => 0, fresh()).white, 'b');
 });
 
+test('a chosen color beats taking turns', () => {
+  for (const pick of ['w', 'b']) {
+    const s = chess.setup(['w', 'b'], () => 0, fresh(), { white: pick });
+    assert.deepEqual([s.white, s.black], pick === 'w' ? ['w', 'b'] : ['b', 'w']);
+  }
+});
+
 test('no time limit unless one is picked', () => {
   assert.equal((chess.view(fresh(), 'w') as any).clock, null);
   assert.equal(chess.timeLeft!(run('e2e4 e7e5')), null);

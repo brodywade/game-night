@@ -1,4 +1,4 @@
-import type { TimeId } from './catalog.ts';
+import type { Side, TimeId } from './catalog.ts';
 
 /** A rule violation the player should see, as opposed to a bug. */
 export class GameError extends Error {}
@@ -8,7 +8,7 @@ export type Result = { winners: string[]; reason: string };
 export type Rng = (max: number) => number;
 
 /** What the host picked in the lobby. */
-export type Options = { time?: TimeId; top?: number; goal?: number; partner?: string; turnTime?: number };
+export type Options = { time?: TimeId; top?: number; goal?: number; partner?: string; turnTime?: number; side?: Side; /** Who gets white, when that was chosen. */ white?: string };
 
 /**
  * Everything the room system needs to know about a game. State is plain JSON

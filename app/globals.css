@@ -96,6 +96,7 @@ select.level { min-height: 44px; padding: 0 12px; border-radius: 10px; backgroun
 .add-bot { display: flex; gap: 8px; } .add-bot > * { flex: 1; }
 .times { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; } .times legend { font-weight: 600; margin-bottom: 10px; padding: 0; }
 .times > div { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 8px; align-items: center; } .times > div > .btn:only-child { grid-column: 1 / -1; } .times .btn { padding: 0 4px; }
+.times.sides > div { grid-template-columns: repeat(3, 1fr); }
 .times .btn[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--ink); opacity: 1; }
 .presence { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #4a5268; }
 .presence.on { background: var(--green); box-shadow: 0 0 10px var(--green); }

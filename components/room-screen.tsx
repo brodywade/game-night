@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { catalog, COLORS, DEFAULT_LEVEL, GOALS, LEVELS, TIMES, topLimit, TURN_TIMES, type TimeId } from '@/lib/games/catalog.ts';
+import { catalog, COLORS, DEFAULT_LEVEL, GOALS, LEVELS, SIDES, TIMES, topLimit, TURN_TIMES, type Side, type TimeId } from '@/lib/games/catalog.ts';
 import type { RoomView } from '@/lib/rooms.ts';
 import { ChessBoard } from './chess-board.tsx';
 import { ChessRating } from './chess-rating.tsx';
@@ -175,6 +175,7 @@ function Lobby({ room, act, busy, accountName }: { room: RoomView; act: Act; bus
           <button className="btn" disabled={busy} onClick={() => act({ type: 'add-bot', ...(levels && { level }) })}>Add a bot</button>
         </div>
       )}
+      {room.side && isHost && <SidePicker value={room.side} busy={busy} onPick={(side) => act({ type: 'side', side })} />}
       {room.time && (isHost ? <TimePicker value={room.time} busy={busy} onPick={(time) => act({ type: 'time', time })} />
         : <p className="muted">{TIMES[room.time].group ? `${TIMES[room.time].group}, ${TIMES[room.time].label}` : 'No time limit'}</p>)}
       {Rules && !room.round && <details className="how" open><summary>How to play</summary><Rules /></details>}
@@ -247,6 +248,19 @@ function SpadesSetup({ room, busy, act }: { room: RoomView; busy: boolean; act: 
         ) : <span>{room.goal} points</span>}
       </div>
     </div>
+  );
+}
+
+function SidePicker({ value, busy, onPick }: { value: Side; busy: boolean; onPick: (side: Side) => void }) {
+  return (
+    <fieldset className="times sides">
+      <legend>Play as</legend>
+      <div>
+        {(Object.keys(SIDES) as Side[]).map((id) => (
+          <button key={id} className="btn small" aria-pressed={id === value} disabled={busy} onClick={() => id !== value && onPick(id)}>{SIDES[id]}</button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

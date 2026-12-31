@@ -56,6 +56,8 @@ export const chess: GameDef<State> = {
     // Swap colors when the same two play again.
     if (previous && players.includes(previous.white) && players.includes(previous.black))
       [white, black] = [previous.black, previous.white];
+    if (options?.white && players.includes(options.white))
+      [white, black] = [options.white, players.find((p) => p !== options.white)!];
     const { minutes, add } = TIMES[options?.time ?? 'none'], start = minutes * 60_000;
     return { white, black, moves: [], drawOffer: null, end: null, clock: start ? { white: start, black: start, add: add * 1000, since: null } : null };
   },

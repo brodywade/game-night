@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import type { Viewer } from './identity.ts';
-import { catalog, COLORS, DEFAULT_GOAL, DEFAULT_LEVEL, DEFAULT_TOP, DEFAULT_TURN_TIME, GOALS, isGameId, isTimeId, LEVELS, topLimit, TURN_TIMES, type GameId, type PieceColor, type TimeId } from './games/catalog.ts';
+import { catalog, COLORS, DEFAULT_GOAL, DEFAULT_LEVEL, DEFAULT_TOP, DEFAULT_TURN_TIME, GOALS, isGameId, isSide, isTimeId, LEVELS, topLimit, TURN_TIMES, type GameId, type PieceColor, type Side, type TimeId } from './games/catalog.ts';
 import { games } from './games/index.ts';
 import { GameError, type Options, type Result } from './games/types.ts';
 
@@ -22,6 +22,8 @@ export type RoomView = {
   timeLeft: number | null;
   /** The time control for the next round, in games with clocks. */
   time: TimeId | null;
+  /** The color the only person here plays next, in chess against a bot. */
+  side: Side | null;
   /** The most cards a round goes up to next game, in games that let the host pick. */
   top: number | null;
   /** The score the next game is played to, in games that let the host pick. */
@@ -149,6 +151,7 @@ function present(room: Room, viewer: Viewer, away: Away): RoomView {
     botIn: nextBot(room)?.wait ?? null,
     timeLeft: room.status === 'playing' ? game.timeLeft?.(room.state) ?? null : null,
     time: 'times' in catalog[room.game] ? room.options.time ?? 'none' : null,
+    side: picksSide(room) ? room.options.side ?? 'turns' : null,
     top: 'rounds' in catalog[room.game] ? Math.min(room.options.top ?? DEFAULT_TOP, topLimit(activeSeats(room).length)) : null,
     goal: 'teams' in catalog[room.game] ? room.options.goal ?? DEFAULT_GOAL : null,
     partner: partnerOf(room),
@@ -168,6 +171,9 @@ export async function touch(code: string, seat: string, db: Pick<PoolClient, 'qu
      on conflict (code, seat) do update set seen_at = now()`, [code, seat]);
 }
 export const notify = (code: string) => pool.query(`select pg_notify('rooms', $1)`, [code]);
+
+/** Colors can be picked when one person plays a bot. Two people take turns. */
+const picksSide = (room: Room) => room.game === 'chess' && people(room).length === 1 && activeSeats(room).some((s) => s.bot);
 
 function dropSeat(room: Room, seat: Seat) {
   if (room.status === 'playing') {
@@ -230,7 +236,9 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
         // The same teams play again unless the host changes them.
         room.options.partner = partner;
       }
-      room.state = games[room.game].setup(room.seats.map((s) => s.id), rng, room.state, room.options);
+      const side = picksSide(room) ? room.options.side ?? 'turns' : 'turns';
+      const white = side === 'turns' ? undefined : room.seats.find((s) => !s.bot === (side === 'white'))!.id;
+      room.state = games[room.game].setup(room.seats.map((s) => s.id), rng, room.state, { ...room.options, white });
       room.status = 'playing';
       room.round += 1;
       return;
@@ -251,6 +259,13 @@ function apply(room: Room, viewer: Viewer & { guest: string }, action: any, away
       if (room.host !== me.id) throw new GameError('Only the host can change the time.');
       if (room.status === 'playing') throw new GameError('You can change the time when the game ends.');
       room.options.time = action.time;
+      return;
+    case 'side':
+      if (!isSide(action.side)) throw new GameError('Pick white, black or taking turns.');
+      if (room.host !== me.id) throw new GameError('Only the host can change the colors.');
+      if (room.status === 'playing') throw new GameError('You can change color when the game ends.');
+      if (!picksSide(room)) throw new GameError('You can only pick your color against a bot.');
+      room.options.side = action.side;
       return;
     case 'top': {
       const limit = topLimit(activeSeats(room).length);

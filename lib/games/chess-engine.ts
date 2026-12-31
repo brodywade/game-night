@@ -2,7 +2,7 @@
  * A small chess engine. Squares are numbered rank * 16 + file, so any step off
  * the board sets a bit in 0x88. White pieces are positive, black negative.
  */
-const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
+export const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
 const LETTERS = ' pnbrqk';
 const KNIGHT = [33, 31, 18, 14, -33, -31, -18, -14], DIAGONAL = [17, 15, -17, -15], STRAIGHT = [16, 1, -16, -1];
 const ROYAL = [...DIAGONAL, ...STRAIGHT];
@@ -10,11 +10,11 @@ const STEPS = [[], [], KNIGHT, DIAGONAL, STRAIGHT, ROYAL, ROYAL];
 const SQUARES = Array.from({ length: 64 }, (_, i) => (i >> 3) * 16 + (i & 7));
 
 // A move packs from, to, the promotion piece and a kind into one number.
-const EN_PASSANT = 1, CASTLE = 2, DOUBLE = 3;
+export const EN_PASSANT = 1, CASTLE = 2, DOUBLE = 3;
 const pack = (from: number, to: number, promotion = 0, kind = 0) => from | (to << 7) | (promotion << 14) | (kind << 17);
-const fromOf = (m: number) => m & 127, toOf = (m: number) => (m >> 7) & 127, promotionOf = (m: number) => (m >> 14) & 7, kindOf = (m: number) => m >> 17;
+export const fromOf = (m: number) => m & 127, toOf = (m: number) => (m >> 7) & 127, promotionOf = (m: number) => (m >> 14) & 7, kindOf = (m: number) => m >> 17;
 
-const squareName = (sq: number) => 'abcdefgh'[sq & 7] + ((sq >> 4) + 1);
+export const squareName = (sq: number) => 'abcdefgh'[sq & 7] + ((sq >> 4) + 1);
 const squareAt = (name: string) => (Number(name[1]) - 1) * 16 + 'abcdefgh'.indexOf(name[0]);
 /** Finds a legal move by its squares. */
 export const identify = (moves: number[], from: string, to: string, promotion?: string) =>
@@ -52,7 +52,7 @@ for (const sq of SQUARES) {
 const PHASE = [0, 0, 1, 1, 2, 4, 0];
 const PASSED_MIDDLE = [0, 0, 5, 10, 25, 50, 80, 0], PASSED_END = [0, 8, 14, 30, 55, 95, 150, 0];
 const MOBILITY = [0, 0, 4, 4, 2, 1, 0], MOBILITY_END = [0, 0, 3, 4, 4, 3, 0], USUAL = [0, 0, 4, 6, 7, 13, 0];
-const WORTH = [0, 100, 325, 335, 500, 975, 10_000];
+export const WORTH = [0, 100, 325, 335, 500, 975, 10_000];
 
 export const MATE = 30_000;
 /** From here on a game is simply won. */
@@ -216,12 +216,13 @@ export class Position {
 
   copy() {
     const { board, kings, side, castling, ep, quiet, lo, hi } = this;
-    return { board: board.slice(), kings: [...kings], side, castling, ep, quiet, lo, hi };
+    return { board: board.slice(), kings: [...kings], side, castling, ep, quiet, lo, hi, played: this.undos.length };
   }
   /** Goes back to an earlier copy, however many moves were played since. */
-  restore(copy: ReturnType<Position['copy']>) {
+  restore({ played, ...copy }: ReturnType<Position['copy']>) {
     Object.assign(this, copy);
-    this.undos.length = 0;
+    // Moves from before the copy can still be taken back.
+    this.undos.length = played;
   }
 
   legal(): number[] {
@@ -390,6 +391,20 @@ export class Search {
     }
     this.path.length = start;
     return moves;
+  }
+
+  /** After a run, the moves it expects to follow `first`, as far as it remembers them. */
+  line(first: number, most = 8): number[] {
+    const p = this.position, line = [first];
+    p.make(first);
+    while (line.length < most) {
+      const slot = p.lo & (TABLE - 1), next = this.best[slot];
+      if (this.lock[slot] !== p.hi || (this.info[slot] & 3) === AT_MOST || !p.legal().includes(next)) break;
+      p.make(next);
+      line.push(next);
+    }
+    for (let i = line.length; i--;) p.unmake();
+    return line;
   }
 
   private repeated() {

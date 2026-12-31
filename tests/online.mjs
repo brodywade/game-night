@@ -64,6 +64,7 @@ async function chess() {
   const joined = await a.until((r) => r.seats.length === 2 && r.seats.every((s) => s.online), 'both online');
   assert.deepEqual(joined.seats.map((s) => s.name), ['Ann', 'Ann 2'], 'duplicate names are told apart');
   assert.equal((await b.act(code, { type: 'start' })).status, 400, 'only the host starts');
+  assert.equal((await a.act(code, { type: 'side', side: 'white' })).status, 400, 'two people take turns');
   assert.equal((await watcher.act(code, { type: 'join', name: 'W' })).status, 400, 'full room');
   await a.act(code, { type: 'start' });
   await Promise.all([a, b].map((p) => p.until((r) => r.status === 'playing', 'the start')));
@@ -463,12 +464,15 @@ async function chessBots() {
   assert.equal(bot.level, 100);
   await p.act(code, { type: 'bot-level', seat: bot.id, level: 2000 });
   await p.act(code, { type: 'time', time: '3+2' });
-  await p.until((r) => r.time === '3+2' && r.seats[1].level === 2000, 'the settings');
+  assert.equal((await p.act(code, { type: 'side', side: 'green' })).status, 400, 'an unknown color');
+  await p.act(code, { type: 'side', side: 'black' });
+  await p.until((r) => r.side === 'black' && r.time === '3+2' && r.seats[1].level === 2000, 'the settings');
   // A second tab must not make the bot move twice.
   const tab = new Player('Tab');
   await tab.listen(code);
   await p.act(code, { type: 'start' });
   await p.until((r) => r.status === 'playing', 'the start');
+  assert.equal(p.room.state.black, p.room.you, 'the color we picked');
   assert.equal((await p.act(code, { type: 'time', time: 'none' })).status, 400, 'no changes during a game');
   await shuffle(p, code, (r) => r.state.moves.length >= 9);
   const { clock, moves, fen } = p.room.state;
@@ -484,6 +488,11 @@ async function chessBots() {
   await p.until((r) => r.version > version + 1 && !r.state.drawOffer, 'an answer to the draw offer');
   await p.move(code, { type: 'resign' });
   await tab.until((r) => r.status === 'finished', 'the end');
+  await p.act(code, { type: 'side', side: 'white' });
+  await p.act(code, { type: 'start' });
+  await p.until((r) => r.status === 'playing', 'the rematch');
+  assert.equal(p.room.state.white, p.room.you, 'the other color next time');
+  await p.move(code, { type: 'resign' });
   done([p, tab]);
   return `chess against a bot, ${moves.length} half-moves on the clock`;
 }

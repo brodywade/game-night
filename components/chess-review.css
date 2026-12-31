@@ -11,6 +11,7 @@
 .verdict { min-height: 148px; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
 .verdict h3 { display: flex; align-items: center; gap: 8px; font-size: 18px; } .verdict h3 b { margin-left: auto; color: var(--mark); }
 .verdict p { font-size: 15px; }
+.better { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .labelling { display: grid; gap: 6px; font-size: 14px; } .labelling progress { width: 100%; height: 6px; accent-color: var(--accent); }
 .chess-review .moves { max-height: 220px; }
 .chess-review .moves li { padding: 1px 0; }

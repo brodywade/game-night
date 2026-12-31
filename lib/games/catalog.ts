@@ -79,6 +79,11 @@ export const TIMES = {
   '10+5': { label: '10 + 5', group: 'Rapid', minutes: 10, add: 5 },
   '15+10': { label: '15 + 10', group: 'Rapid', minutes: 15, add: 10 },
 } as const;
+/** Colors to play against a bot. `turns` starts at random and swaps every game. */
+export const SIDES = { white: 'White', black: 'Black', turns: 'Take turns' } as const;
+export type Side = keyof typeof SIDES;
+export const isSide = (v: unknown): v is Side => typeof v === 'string' && Object.hasOwn(SIDES, v);
+
 export type TimeId = keyof typeof TIMES;
 export const isTimeId = (v: unknown): v is TimeId => typeof v === 'string' && Object.hasOwn(TIMES, v);
 
