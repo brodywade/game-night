@@ -166,9 +166,9 @@ const tile = (num: number) => 10 + num / 10;
 /** Jokers are only worth using to get rid of two more tiles, until someone is about to go out. */
 const SAVE: Weights = { tile, joker: () => -15 }, SPEND: Weights = { tile, joker: () => 13 };
 /** How many times in 100 a bot overlooks each tile on its rack for a turn. */
-const OVERLOOKS = 30;
+const OVERLOOKS = 10;
 /** How many times in 100 it thinks of rearranging, and then only one set at a time. */
-const REARRANGES = 10;
+const REARRANGES = 40;
 
 export function choosePlay(v: RegroupView, me: string, rng: Rng): { type: 'play'; table: number[][] } | { type: 'draw' } {
   // With nothing left to draw it looks harder, so a game never ends while there are easy plays.
